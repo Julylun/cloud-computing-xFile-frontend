@@ -20,5 +20,7 @@ jobs:
       lint-command: npm run lint
       test-command: npm run build
       node-version: "22"
+      build-args: |
+        NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL || 'https://api-xfile.julylun.io.vn' }}
     secrets:
       INFRA_DISPATCH_TOKEN: ${{ secrets.INFRA_DISPATCH_TOKEN }}
