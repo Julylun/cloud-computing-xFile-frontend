@@ -22,5 +22,6 @@ jobs:
       node-version: "22"
       build-args: |
         NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL || 'https://api-xfile.julylun.io.vn' }}
+        XFILE_BACKEND_URL=${{ vars.XFILE_BACKEND_URL || 'http://backend:3000' }}
     secrets:
       INFRA_DISPATCH_TOKEN: ${{ secrets.INFRA_DISPATCH_TOKEN }}

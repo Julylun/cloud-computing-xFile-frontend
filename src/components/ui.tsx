@@ -34,7 +34,7 @@ export function Field({ label, error, hint, className = "", id, ...props }: Reac
 export function PageHeading({ eyebrow, title, description, children }: { eyebrow?: string; title: string; description?: string; children?: React.ReactNode }) {
   return <div className="page-heading">{eyebrow && <p className="eyebrow">{eyebrow}</p>}<div className="page-heading-row"><div><h1>{title}</h1>{description && <p className="muted">{description}</p>}</div>{children}</div></div>;
 }
-const workspaceRoutes = ["/dashboard", "/create", "/analytics", "/teams", "/settings", "/notifications", "/ui-states"];
+const workspaceRoutes = ["/dashboard", "/create", "/analytics", "/teams", "/team-share", "/settings", "/notifications", "/ui-states"];
 export function Background() {
   const pathname = usePathname(); const home = pathname === "/";
   const isWorkspace = workspaceRoutes.some((route) => pathname.startsWith(route));
@@ -71,7 +71,7 @@ export function WorkspaceShell({ children, active }: { children: React.ReactNode
     <button className="mobile-menu icon-button" aria-label="Mở menu" aria-expanded={open} onClick={() => setOpen(!open)}>☰</button>
     {open && <button className="sidebar-scrim" aria-label="Đóng menu" onClick={() => setOpen(false)} />}
     <aside className={`sidebar ${open ? "sidebar-open" : ""}`}><Brand /><nav aria-label="Không gian làm việc">{navItems.map((item) => <Link key={item.key} href={`/${item.key}`} onClick={() => setOpen(false)} className={`sidebar-link ${active === item.key ? "sidebar-link-active" : ""}`} aria-current={active === item.key ? "page" : undefined}><img className={`sidebar-icon theme-icon${active === item.key ? " theme-icon-primary" : ""}`} src={sidebarAsset(item)} alt="" /><span>{item.label}</span></Link>)}</nav>
-      <div className="sidebar-bottom"><Panel className="storage-panel"><p>DUNG LƯỢNG LƯU TRỮ</p><h3>1,2 GB <span>/ 5 GB</span></h3><div className="storage-track"><span /></div><p className="storage-caption">Còn 3,8 GB để chia sẻ</p></Panel><div className="sidebar-user"><span className="avatar">ML</span><div><strong>{user?.name || "Minh Lâm"}</strong><small>Tài khoản cá nhân</small></div><button className="icon-button" aria-label="Đăng xuất" title="Đăng xuất" onClick={() => { signOut(); toast("Đã đăng xuất"); router.push("/"); }}>↪</button></div></div>
+      <div className="sidebar-bottom"><Panel className="storage-panel"><p>GIỚI HẠN UPLOAD</p><h3>500 MB <span>/ file</span></h3><div className="storage-track"><span /></div><p className="storage-caption">Guest upload tối đa 50 MB</p></Panel><div className="sidebar-user"><span className="avatar">XF</span><div><strong>{user?.name || "Tài khoản"}</strong><small>Tài khoản cá nhân</small></div><button className="icon-button" aria-label="Đăng xuất" title="Đăng xuất" onClick={() => { signOut(); toast("Đã đăng xuất"); router.push("/"); }}>↪</button></div></div>
     </aside>
     <div className="workspace-main"><header className="workspace-topbar"><p>Không gian cá nhân</p><div className="workspace-topbar-actions"><ThemeToggle /><Link href="/notifications" className="icon-button" aria-label="Thông báo"><Icon name="bell" /><span className="notification-dot" /></Link><Link href="/settings" className="workspace-account">{user?.name || "Minh Lâm"}</Link></div></header><main className="workspace-content">{children}</main></div>
   </div>;
