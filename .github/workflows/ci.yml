@@ -1,0 +1,27 @@
+name: Frontend CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+  packages: write
+  security-events: write
+
+jobs:
+  call-ci:
+    uses: Julylun/cloud-computing-xFile-infra/.github/workflows/reusable-ci.yml@main
+    with:
+      service-name: frontend
+      dockerfile-path: ./Dockerfile
+      lint-command: npm run lint
+      test-command: npm run build
+      node-version: "22"
+      build-args: |
+        NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL || 'https://api-xfile.julylun.io.vn' }}
+        XFILE_BACKEND_URL=${{ vars.XFILE_BACKEND_URL || 'http://backend:3000' }}
+    secrets:
+      INFRA_DISPATCH_TOKEN: ${{ secrets.INFRA_DISPATCH_TOKEN }}
