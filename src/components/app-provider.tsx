@@ -23,6 +23,9 @@ type AppContextValue = {
   setFiles: (files: DemoFile[]) => void;
   updateFile: (id: string, partial: Partial<DemoFile>) => void;
   deleteFile: (id: string) => void;
+  unreadNotificationCount: number;
+  setUnreadNotificationCount: (count: number) => void;
+  refreshUnreadNotifications: () => Promise<void>;
 };
 const AppContext = createContext<AppContextValue | null>(null);
 export function AppProvider({ children }: { children: React.ReactNode }) {
@@ -30,6 +33,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [files, setFiles] = useState<DemoFile[]>([]);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [message, setMessage] = useState("");
   const [ready, setReady] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -55,17 +59,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     /* eslint-enable react-hooks/set-state-in-effect */
     return () => { if (timer.current) clearTimeout(timer.current); };
   }, []);
+  const refreshUnreadNotifications = useCallback(async () => {
+    if (!accessToken) {
+      setUnreadNotificationCount(0);
+      return;
+    }
+    try {
+      const result = await apiRequest<{ unread_count: number }>("/notifications/unread-count");
+      setUnreadNotificationCount(result.unread_count);
+    } catch {
+      // Ignore transient polling failures
+    }
+  }, [accessToken]);
+
   useEffect(() => {
     if (!ready || !accessToken) return;
     let active = true;
     Promise.all([
       apiRequest<UserProfile>("/users/me"),
       apiRequest<BackendLink[]>("/links"),
-    ]).then(([profile, links]) => {
+      apiRequest<{ unread_count: number }>("/notifications/unread-count").catch(() => ({ unread_count: 0 })),
+    ]).then(([profile, links, notifSummary]) => {
       if (!active) return;
       const nextUser = { id: profile.id, name: profile.display_name, email: profile.email, username: profile.username };
       setUser(nextUser);
       setFiles(links.map(toDemoFile));
+      setUnreadNotificationCount(notifSummary.unread_count);
       localStorage.setItem("xfile-user", JSON.stringify(nextUser));
     }).catch((error: unknown) => {
       if (!active) return;
@@ -75,6 +94,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setAccessToken(null);
         setUser(null);
         setFiles([]);
+        setUnreadNotificationCount(0);
       } else {
         setMessage(error instanceof Error ? error.message : "Unable to load account data.");
         timer.current = setTimeout(() => setMessage(""), 3500);
@@ -82,6 +102,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
     return () => { active = false; };
   }, [ready, accessToken]);
+
+  useEffect(() => {
+    if (!ready || !accessToken) return;
+    const interval = window.setInterval(() => {
+      void refreshUnreadNotifications();
+    }, 30_000);
+    const onFocus = () => {
+      void refreshUnreadNotifications();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [ready, accessToken, refreshUnreadNotifications]);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     if (!ready) return;
@@ -114,6 +149,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setAccessToken(null);
     setUser(null);
     setFiles([]);
+    setUnreadNotificationCount(0);
   }, []);
   return <AppContext.Provider value={{
     theme, setTheme: setThemeState, user, accessToken, files, toast, signIn, updateUser, signOut,
@@ -121,6 +157,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setFiles,
     updateFile: (id, partial) => setFiles((current) => current.map((item) => item.id === id ? { ...item, ...partial } : item)),
     deleteFile: (id) => setFiles((current) => current.filter((item) => item.id !== id)),
+    unreadNotificationCount,
+    setUnreadNotificationCount,
+    refreshUnreadNotifications,
   }}>
     {children}
     <div className={`toast ${message ? "toast-visible" : ""}`} role="status" aria-live="polite">{message}</div>

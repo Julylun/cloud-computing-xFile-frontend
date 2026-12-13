@@ -54,6 +54,44 @@ export type LinkAnalytics = {
   recent_activity: { event_type: "view" | "download"; occurred_at: string }[];
 };
 
+export type NotificationType =
+  | "welcome"
+  | "team_invite"
+  | "team_joined"
+  | "file_shared"
+  | "team_file_shared"
+  | "link_expiring";
+
+export type NotificationInvitation = {
+  id: number;
+  team_id: number;
+  team_name: string;
+  role: "owner" | "admin" | "member";
+  status: "pending" | "accepted" | "declined";
+  inviter_name: string;
+  inviter_email: string;
+};
+
+export type BackendNotification = {
+  id: number;
+  type: NotificationType;
+  title: string;
+  message: string;
+  is_read: boolean;
+  read_at: string | null;
+  action_url: string | null;
+  team_id: number | null;
+  link_id: number | null;
+  invitation_id: number | null;
+  invitation?: NotificationInvitation | null;
+  created_at: string;
+};
+
+export type NotificationListResponse = {
+  notifications: BackendNotification[];
+  unread_count: number;
+};
+
 type ApiErrorResponse = {
   message?: string | string[];
   error?: string;

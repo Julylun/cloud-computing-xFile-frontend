@@ -15,11 +15,20 @@ type TeamMember = {
   role: TeamRole;
   joined_at: string;
 };
+type TeamPendingInvitation = {
+  id: number;
+  user_id: number;
+  email: string;
+  display_name: string;
+  role: TeamRole;
+  created_at: string;
+};
 type Team = {
   id: number;
   name: string;
   owner_id: number;
   members: TeamMember[];
+  pending_invitations?: TeamPendingInvitation[];
   created_at: string;
 };
 type TeamLink = {
@@ -172,7 +181,7 @@ export function TeamsScreen() {
       });
       applyTeam(updated);
       setEmail("");
-      toast("Member added to the team.");
+      toast("Invitation sent! They will join after accepting in Notifications.");
     } catch (requestError) {
       setError(errorMessage(requestError, "Unable to add the member."));
     } finally {
@@ -384,7 +393,7 @@ export function TeamsScreen() {
       {showCreate && <Panel className="ws-team-form-panel"><form onSubmit={createTeam}><label>Team name<input required maxLength={255} value={newName} onChange={event => setNewName(event.target.value)} placeholder="e.g. Project team" /></label><Button type="submit" disabled={pending === "create"}>{pending === "create" ? "Creating…" : "Create team"}</Button></form></Panel>}
       {!team ? <Panel className="ws-empty"><h2>{teamsLoading ? "Loading teams…" : userTeams.length ? "Select a team" : "No teams yet"}</h2><p>{userTeams.length ? "Select a team above to view its members and links." : "Create your first team to start sharing with others."}</p>{!userTeams.length && <Button onClick={() => setShowCreate(true)}>Create team</Button>}</Panel> : <>
         <div className="ws-team-columns">
-          <Panel className="ws-members-panel"><div className="ws-panel-heading"><h2>Members</h2>{isManager && <Button onClick={() => inviteRef.current?.focus()}>Add member</Button>}</div>
+          <Panel className="ws-members-panel"><div className="ws-panel-heading"><h2>Members</h2>{isManager && <Button onClick={() => inviteRef.current?.focus()}>Invite member</Button>}</div>
             <div className="ws-members">{team.members.map(member => <div className="ws-member" key={member.user_id}><span className="ws-badge ws-cyan ws-initials">{member.display_name.split(" ").map(part => part[0]).slice(0, 2).join("").toUpperCase()}</span><div className="ws-member-info"><strong>{member.display_name || member.email}</strong><small>{member.email}</small></div>
               {member.role === "owner" ? <span className="ws-owner">Owner</span> : <>
                 {isOwner ? <select aria-label={`${member.display_name}'s role`} value={member.role} disabled={pending === `role-${member.user_id}`} onChange={event => { void changeRole(member, event.target.value as "admin" | "member"); }}><option value="admin">Administrator</option><option value="member">Member</option></select> : <span className="ws-owner">{member.role === "admin" ? "Administrator" : "Member"}</span>}
@@ -392,7 +401,18 @@ export function TeamsScreen() {
                 {(isOwner || member.user_id === user.id || currentMember?.role === "admin" && member.role === "member") && <button className="ws-remove" disabled={pending === `remove-${member.user_id}`} onClick={() => { void removeMember(member); }}>{member.user_id === user.id ? "Leave team" : "Remove"}</button>}
               </>}
             </div>)}</div>
-            {isManager && <form className="ws-invite" onSubmit={inviteMember}><label>Member email<input ref={inviteRef} required type="email" placeholder="name@example.com" value={email} onChange={event => setEmail(event.target.value)} /></label><label>Role<select value={inviteRole} onChange={event => setInviteRole(event.target.value as "member" | "admin")}><option value="member">Member</option>{isOwner && <option value="admin">Administrator</option>}</select></label><Button type="submit" disabled={pending === "invite"}>{pending === "invite" ? "Adding…" : "Add member"}</Button></form>}
+            {team.pending_invitations && team.pending_invitations.length > 0 && (
+              <div className="ws-pending-invites">
+                <small className="ws-subtle">Pending invitations ({team.pending_invitations.length})</small>
+                {team.pending_invitations.map(invite => (
+                  <div className="ws-pending-invite-row" key={invite.id}>
+                    <div><strong>{invite.display_name || invite.email}</strong><small>{invite.email}</small></div>
+                    <span className="ws-badge ws-amber">Pending · {invite.role === "admin" ? "Administrator" : "Member"}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {isManager && <form className="ws-invite" onSubmit={inviteMember}><label>Member email<input ref={inviteRef} required type="email" placeholder="name@example.com" value={email} onChange={event => setEmail(event.target.value)} /></label><label>Role<select value={inviteRole} onChange={event => setInviteRole(event.target.value as "member" | "admin")}><option value="member">Member</option>{isOwner && <option value="admin">Administrator</option>}</select></label><Button type="submit" disabled={pending === "invite"}>{pending === "invite" ? "Sending invite…" : "Send invitation"}</Button></form>}
             {!isManager && <small className="ws-subtle">You can leave the team at any time.</small>}
           </Panel>
           <Panel className="ws-team-storage"><h2>Team settings</h2>{isOwner ? <form className="ws-stack" onSubmit={renameTeam}><label>Team name<input required maxLength={255} value={teamName} onChange={event => setTeamNameEdit({ teamId: team.id, value: event.target.value })} /></label><Button type="submit" disabled={pending === "rename" || teamName.trim() === team.name}>{pending === "rename" ? "Saving…" : "Save team name"}</Button></form> : <><strong>{team.name}</strong><p>Only the owner can rename this team.</p></>}
