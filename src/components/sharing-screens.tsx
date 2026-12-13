@@ -7,6 +7,7 @@ import QRCode from "qrcode";
 import { useApp, type DemoFile } from "@/components/app-provider";
 import { Badge, Button, Field, Panel, WorkspaceShell } from "@/components/ui";
 import { apiRequest, downloadSharedFile, type BackendLink, toDemoFile } from "@/lib/api";
+import { MAX_ACCOUNT_UPLOAD_SIZE_MB, MAX_GUEST_UPLOAD_SIZE_MB } from "@/lib/upload-limits";
 import "@/styles/sharing.css";
 
 type AccessMode = "public" | "private" | "email" | "team";
@@ -34,8 +35,8 @@ const defaultSettings: ShareSettings = {
   passwordEnabled: false, expiry: "", expiryMode: "none", maxViews: 100,
   maxDownloads: 50, slug: "",
 };
-const guestExample: SelectedFile = { name: "Project proposal.pdf", size: "12,4 MB", type: "PDF", demo: true };
-const registeredExample: SelectedFile = { name: "Brand Guidelines.pdf", size: "24,8 MB", type: "PDF", demo: true };
+const guestExample: SelectedFile = { name: "example.pdf", size: "", type: "PDF", demo: true };
+const registeredExample: SelectedFile = { name: "example.pdf", size: "", type: "PDF", demo: true };
 
 function SharingAsset({ node, name, alt = "" }: { node: string; name: string; alt?: string }) {
   const tone = name === "IconCheck" ? "green" : ["IconFile1", "IconUpload1", "IconLock1", "IconPlus"].includes(name) ? "primary" : "";
@@ -120,7 +121,7 @@ function useSavedTeams(): SharedTeam[] {
 function FileCard({ file, node = "5-3", status, progress }: { file: SelectedFile; node?: string; status?: string; progress?: number }) {
   return <div className="sharing-file-card">
     <span className="sharing-file-icon"><SharingAsset node={node} name="IconFile1" /></span>
-    <div className="sharing-file-info"><p>{file.name}</p><span>{file.size} · {status || (file.demo ? "File mẫu · Sẵn sàng chia sẻ" : "Đã chọn từ thiết bị")}</span>
+    <div className="sharing-file-info"><p>{file.name}</p><span>{file.size && `${file.size} · `}{status || (file.demo ? "File mẫu · Sẵn sàng chia sẻ" : "Đã chọn từ thiết bị")}</span>
       {progress !== undefined && progress < 100 && <div className="sharing-progress"><span style={{ width: `${progress}%` }} /></div>}
     </div>
   </div>;
@@ -157,7 +158,8 @@ export function UploadScreen() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const selection = useFileSelection(user ? 500 : 50, guestExample);
+  const uploadLimitMb = user ? MAX_ACCOUNT_UPLOAD_SIZE_MB : MAX_GUEST_UPLOAD_SIZE_MB;
+  const selection = useFileSelection(uploadLimitMb, guestExample);
 
   async function createLink() {
     setError("");
@@ -235,9 +237,9 @@ export function UploadScreen() {
         </div>
         {source === "file" ? <>
           <div className={`sharing-dropzone${dragging ? " is-dragging" : ""}`} onDragOver={event => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={event => { event.preventDefault(); setDragging(false); selection.selectFile(event.dataTransfer.files[0]); }}>
-            <SharingAsset node="5-3" name="IconUpload1" /><h2>Kéo thả file vào đây</h2><p>hoặc chọn từ thiết bị · tối đa {user ? 500 : 50} MB</p><Button variant="secondary" onClick={() => selection.inputRef.current?.click()}>Chọn file</Button>
+            <SharingAsset node="5-3" name="IconUpload1" /><h2>Kéo thả file vào đây</h2><p>hoặc chọn từ thiết bị · tối đa {uploadLimitMb} MB</p><Button variant="secondary" onClick={() => selection.inputRef.current?.click()}>Chọn file</Button>
           </div>
-          {selection.input}<FileCard file={selection.file} progress={selection.progress} status={selection.progress < 100 ? `Đang chuẩn bị bản xem thử · ${selection.progress}%` : undefined} />
+          {selection.input}<FileCard file={selection.file} progress={selection.progress} status={selection.progress < 100 ? `Đang chuẩn bị bản xem thử · ${selection.progress}%` : `${selection.file.demo ? "Chọn file từ thiết bị" : "Đã chọn từ thiết bị"} · ${uploadLimitMb} MB tối đa`} />
         </> : <div className="sharing-link-intro"><SharingAsset node="5-3" name="IconLink" /><h2>Chia sẻ mọi đường dẫn</h2><p>Dán link tài liệu, thư mục hoặc website mà bạn muốn chia sẻ.</p></div>}
         {source === "link" && <p className="sharing-small-text">Backend hiện chỉ hỗ trợ upload file; tạo link từ URL chưa khả dụng.</p>}
         {error && <p role="alert" id="sharing-url-error" className="sharing-error">{error}</p>}
@@ -245,7 +247,7 @@ export function UploadScreen() {
         <p className="sharing-small-text">Đăng nhập để đặt mật khẩu, tùy chỉnh hạn dùng và quản lý link.</p>
       </Panel>
       <Panel className="sharing-benefits-panel"><Badge>NHIỀU QUYỀN KIỂM SOÁT HƠN</Badge><h2>File lớn hơn. <br />Chia sẻ thông minh hơn.</h2>
-        <ul>{["Khách: tối đa 50 MB, hết hạn sau 24 giờ", "Tài khoản: upload đến 500 MB", "Tài khoản: mật khẩu & giới hạn tải", "Quản lý link khi đăng nhập"].map(item => <li key={item}><SharingAsset node="5-3" name="IconCheck" /><span>{item}</span></li>)}</ul>
+        <ul>{["Khách: tối đa 50 MB, hết hạn sau 24 giờ", "Tài khoản: upload đến 100 MB mỗi file", "Tài khoản: mật khẩu & giới hạn tải", "Quản lý link khi đăng nhập"].map(item => <li key={item}><SharingAsset node="5-3" name="IconCheck" /><span>{item}</span></li>)}</ul>
         <Button href="/register" className="sharing-full-button">Đăng ký tài khoản</Button>
       </Panel>
     </div>
@@ -263,7 +265,8 @@ export function CreateScreen() {
   const [teams, setTeams] = useState<SharedTeam[]>([]);
   const [teamsUserId, setTeamsUserId] = useState<number | null>(null);
   const [teamsError, setTeamsError] = useState("");
-  const selection = useFileSelection(500, registeredExample);
+  const uploadLimitMb = user ? MAX_ACCOUNT_UPLOAD_SIZE_MB : MAX_GUEST_UPLOAD_SIZE_MB;
+  const selection = useFileSelection(uploadLimitMb, registeredExample);
   const setSelectedFile = selection.setFile;
   const [settings, setSettings] = useState<ShareSettings>(defaultSettings);
   const [showPassword, setShowPassword] = useState(false);
@@ -363,12 +366,13 @@ export function CreateScreen() {
   }
   const recipientLabel = settings.mode === "team" ? selectedGroup?.name || "Nhóm không còn khả dụng" : settings.mode === "email" ? settings.email || "Chưa nhập email" : settings.mode === "private" ? "Chỉ bạn" : "Bất kỳ ai có link";
 
-  return <WorkspaceShell active="create"><div className="sharing-create-page">
+  const selectedFileBytes = selection.file.rawFile?.size;
+  return <WorkspaceShell active="create" uploadFileSize={selectedFileBytes === undefined ? undefined : { bytes: selectedFileBytes, label: selection.file.size }}><div className="sharing-create-page">
     <header className="sharing-create-heading"><div><h1>{editingId ? "Chỉnh sửa link chia sẻ" : "Tạo link chia sẻ"}</h1><p>Chọn file, đặt quyền truy cập và chia sẻ theo cách của bạn.</p></div><Button onClick={resetForm}><SharingAsset node="5-11" name="IconPlus1" />Tạo link mới</Button></header>
     <div className="sharing-create-grid">
       <Panel className="sharing-security-panel">
-        <FileCard file={selection.file} node="5-11" progress={selection.progress} status={selection.progress < 100 ? `Đang chuẩn bị · ${selection.progress}%` : `${selection.file.demo ? "Chọn file từ thiết bị · " : ""}500 MB tối đa`} />
-        <div className="sharing-upload-options"><button onClick={() => selection.inputRef.current?.click()}>↑ Thay file khác</button><span>Tối đa 500 MB mỗi file</span>{selection.input}</div>
+        <FileCard file={selection.file} node="5-11" progress={selection.progress} status={selection.progress < 100 ? `Đang chuẩn bị · ${selection.progress}%` : `${selection.file.demo ? "Chọn file từ thiết bị" : "Đã chọn từ thiết bị"} · ${uploadLimitMb} MB tối đa`} />
+        <div className="sharing-upload-options"><button onClick={() => selection.inputRef.current?.click()}>↑ Thay file khác</button><span>Up to {uploadLimitMb} MB per file</span>{selection.input}</div>
         <h2>Ai có thể truy cập?</h2><div className="sharing-access-modes" aria-label="Quyền truy cập">
           {([{ mode: "public", label: "Công khai", icon: "IconGlobe" }, { mode: "private", label: "Riêng tư", icon: "IconLock" }, { mode: "email", label: "Email", icon: "IconMail" }, { mode: "team", label: "Nhóm", icon: "IconTeam1" }] as const).map(item => <Button key={item.mode} variant={settings.mode === item.mode ? "primary" : "secondary"} aria-pressed={settings.mode === item.mode} onClick={() => change("mode", item.mode)}><SharingAsset node="5-11" name={item.icon} />{item.label}</Button>)}
         </div>
@@ -384,7 +388,7 @@ export function CreateScreen() {
         <p className="sharing-small-text" id="sharing-custom-hint">Link sẽ dừng khi đạt một trong các giới hạn đã đặt.</p>
         {error && <p className="sharing-error" role="alert">{error}</p>}
       </Panel>
-      <Panel className="sharing-summary-panel"><h2>Tóm tắt chia sẻ</h2><dl>{[["File", selection.file.name], ["Dung lượng", selection.file.size], ["Người nhận", recipientLabel], ["Bảo vệ", settings.passwordEnabled ? "Có mật khẩu" : "Không có mật khẩu"], ["Hết hạn", settings.expiryMode === "time" ? dateLabel(settings.expiry, true) : "Không giới hạn"], ["Giới hạn", settings.expiryMode === "access_count" ? `${settings.maxDownloads} lượt tải` : "Không giới hạn"]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><div className="sharing-divider" /><Button className="sharing-full-button" onClick={submit} disabled={pending || selection.progress < 100}><SharingAsset node="5-11" name="IconLink" />{pending ? "Đang tạo link…" : editingId ? "Lưu thay đổi" : "Tạo link chia sẻ"}</Button><Button href="/dashboard" variant="ghost" className="sharing-full-button">Hủy</Button><p>Để thay đổi quyền của link đã tạo, hãy tạo link mới.</p></Panel>
+      <Panel className="sharing-summary-panel"><h2>Tóm tắt chia sẻ</h2><dl>{[["File", selection.file.name], ["Dung lượng", selection.file.size || "Chưa chọn"], ["Người nhận", recipientLabel], ["Bảo vệ", settings.passwordEnabled ? "Có mật khẩu" : "Không có mật khẩu"], ["Hết hạn", settings.expiryMode === "time" ? dateLabel(settings.expiry, true) : "Không giới hạn"], ["Giới hạn", settings.expiryMode === "access_count" ? `${settings.maxDownloads} lượt tải` : "Không giới hạn"]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><div className="sharing-divider" /><Button className="sharing-full-button" onClick={submit} disabled={pending || selection.progress < 100}><SharingAsset node="5-11" name="IconLink" />{pending ? "Đang tạo link…" : editingId ? "Lưu thay đổi" : "Tạo link chia sẻ"}</Button><Button href="/dashboard" variant="ghost" className="sharing-full-button">Hủy</Button><p>Để thay đổi quyền của link đã tạo, hãy tạo link mới.</p></Panel>
     </div><p className="sharing-demo-note">Link được tạo trên backend. Backend hiện chưa có API chỉnh sửa bảo mật cho link đã tạo.</p>
   </div></WorkspaceShell>;
 }
@@ -399,7 +403,7 @@ export function ShareScreen({ team: isTeamScreen = false }: { team?: boolean }) 
   const teamName = group?.name || "Không gian nhóm";
   const teamUnavailable = team && !group;
   const queryGuest = params.get("guest") === "1";
-  const id = params.get("file") || (team ? `team-${teamId}` : queryGuest ? "proposal" : "brand-kit");
+  const id = params.get("file") || (team ? `team-${teamId}` : queryGuest ? "example.pdf" : "brand-kit");
   const settings = useSavedSettings(id);
   const fileGroup = settings?.mode === "team" ? teams.find(item => settings.teamId ? item.id === settings.teamId : item.name === settings.team) : undefined;
   const shareGroupUnavailable = teamUnavailable || settings?.mode === "team" && !fileGroup;

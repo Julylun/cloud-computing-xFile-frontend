@@ -17,9 +17,9 @@ npm run dev
 Start the backend in a separate terminal with `npm run start:dev`. Open the
 frontend URL printed by Next.js (normally `http://localhost:3001`).
 
-Authenticated uploads are limited by the backend to 500 MB. Guest uploads use
-the backend guest endpoint, which currently allows 50 MB and expires after 24
-hours.
+The frontend limits authenticated uploads to 100 MB per file and guest uploads
+to 50 MB. The backend currently accepts authenticated uploads up to 500 MB,
+while guest uploads use an endpoint limited to 50 MB and expire after 24 hours.
 
 The backend supports registration and password-reset OTP verification, login,
 profile and password updates, link creation and deletion, and link expiry by

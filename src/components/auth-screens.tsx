@@ -172,7 +172,7 @@ export function RegisterScreen() {
       <Panel className="auth-card auth-register-card">
         <p className="auth-eyebrow">BẮT ĐẦU VỚI xFile</p>
         <h2>Tạo tài khoản</h2>
-        <p className="auth-description">Chia sẻ file đến 500 MB và quản lý mọi đường link.</p>
+        <p className="auth-description">Chia sẻ file đến 100 MB mỗi file và quản lý mọi đường link.</p>
         <form className="auth-form" onSubmit={handleSubmit} noValidate>
           <Field label="Email" name="contact" type="email" placeholder="name@example.com" autoComplete="username" required className="auth-input" />
           <Field label="Tên người dùng" name="username" placeholder="minhlam" autoComplete="nickname" required minLength={3} maxLength={30} className="auth-input" />

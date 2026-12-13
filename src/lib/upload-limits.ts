@@ -1,0 +1,2 @@
+export const MAX_GUEST_UPLOAD_SIZE_MB = 50;
+export const MAX_ACCOUNT_UPLOAD_SIZE_MB = 100;
