@@ -9,9 +9,9 @@ import { AppProvider } from "@/components/app-provider";
 import { Background, Navigation } from "@/components/ui";
 
 export const metadata: Metadata = {
-  title: { default: "xFile — File của bạn. Kết nối mọi nơi.", template: "%s | xFile" },
-  description: "Chia sẻ file nhanh gọn, riêng tư và luôn trong tầm kiểm soát. Giao diện xFile Prism.",
+  title: { default: "xFile — Your files. Connected everywhere.", template: "%s | xFile" },
+  description: "Share files quickly, privately, and with complete control. The xFile Prism interface.",
 };
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="vi" data-theme="dark" suppressHydrationWarning><body><AppProvider><div className="app-frame"><Background /><Navigation />{children}</div></AppProvider></body></html>;
+  return <html lang="en" data-theme="dark" suppressHydrationWarning><body><AppProvider><div className="app-frame"><Background /><Navigation />{children}</div></AppProvider></body></html>;
 }

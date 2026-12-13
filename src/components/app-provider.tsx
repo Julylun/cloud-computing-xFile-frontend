@@ -76,7 +76,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setUser(null);
         setFiles([]);
       } else {
-        setMessage(error instanceof Error ? error.message : "Không thể tải dữ liệu tài khoản.");
+        setMessage(error instanceof Error ? error.message : "Unable to load account data.");
         timer.current = setTimeout(() => setMessage(""), 3500);
       }
     });

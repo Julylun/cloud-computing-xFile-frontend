@@ -68,25 +68,55 @@ The project goals are to:
 
 ### 1.4.1. Scope of the Project
 
-The project includes:
+#### English
 
-- A Next.js frontend built with React and TypeScript.
-- A NestJS REST API.
-- PostgreSQL data access through Prisma.
-- Registered-user file upload with a backend limit of 500 MB per file and a request limit of up to 1,000 files.
-- Guest upload up to 50 MB with a 24-hour link lifetime.
-- Link creation, listing, deletion, protected sharing, and time/download-count expiration.
-- Analytics event storage and an owner-facing Analytics page.
-- Local filesystem storage configured through `UPLOAD_DIR`.
+xFile is a browser-based file-upload and sharing application developed as a cloud-computing course project. Its scope covers the end-to-end workflow of uploading a file, managing its metadata, creating a share link, enforcing access and expiration rules through the backend, downloading the file, and reviewing recorded sharing activity.
 
-The project does not currently provide a production object-storage adapter, a deployment topology with redundant application instances, continuous event streaming, or a full administrative/operations console. The frontend contains some screens whose matching backend operations are not currently exposed (for example, complete team administration or a forgot-password workflow); their presence in the interface should not be interpreted as proof that those backend capabilities are complete.
+The implemented scope includes:
+
+- A web interface built with Next.js, React, and TypeScript, backed by a NestJS REST API.
+- Account registration, email verification, sign-in, and account/profile operations exposed by the API.
+- Authenticated uploads (up to 500 MB per file) and guest uploads (up to 50 MB, with a 24-hour link lifetime).
+- Share-link creation and management, including public, private, password-protected, email-restricted, and team-based access options where supported by the API.
+- Time- or download-count-based link expiration, file downloads, and team collaboration workflows.
+- PostgreSQL metadata persistence through Prisma, with uploaded file contents stored on the backend's local filesystem configured by `UPLOAD_DIR`.
+- Owner-facing analytics for link views, downloads, pseudonymous unique browser visitors, daily activity, and recent events.
+
+The project demonstrates cloud-application concepts and a separation between file metadata and file contents, but the inspected implementation stores file contents on local disk. It is not a production deployment of distributed object storage. Production object-storage integration, redundant multi-instance deployment, continuous event streaming, and a complete operations console are outside the current scope. Notifications, the terms content, and the UI-state showcase are demonstrations rather than live backend features. Creating a link from an external URL and editing or extending an existing link are not currently supported by the backend API. Analytics visitor counts are based on anonymous browser identifiers and do not identify individual people.
+
+#### Tiếng Việt
+
+xFile là ứng dụng web cho phép tải lên và chia sẻ tệp, được phát triển trong khuôn khổ học phần Điện toán đám mây. Phạm vi dự án bao gồm quy trình từ tải tệp lên, quản lý metadata, tạo liên kết chia sẻ, áp dụng quy tắc truy cập và thời hạn ở backend, tải tệp xuống cho đến xem lại hoạt động chia sẻ đã ghi nhận.
+
+Các chức năng nằm trong phạm vi triển khai:
+
+- Giao diện web xây dựng bằng Next.js, React và TypeScript, kết nối với REST API viết bằng NestJS.
+- Đăng ký tài khoản, xác minh email, đăng nhập và các thao tác tài khoản/hồ sơ được API hỗ trợ.
+- Người dùng đã đăng nhập có thể tải tệp tối đa 500 MB/tệp; khách có thể tải tệp tối đa 50 MB và liên kết khách có thời hạn 24 giờ.
+- Tạo và quản lý liên kết chia sẻ với các chế độ công khai, riêng tư, bảo vệ bằng mật khẩu, giới hạn theo email hoặc theo nhóm trong phạm vi API hỗ trợ.
+- Thiết lập thời hạn liên kết theo thời gian hoặc số lượt tải; tải tệp và cộng tác theo nhóm.
+- Lưu metadata trong PostgreSQL thông qua Prisma; nội dung tệp được lưu trên hệ thống tệp cục bộ của backend theo cấu hình `UPLOAD_DIR`.
+- Trang phân tích dành cho chủ sở hữu, hiển thị lượt xem, lượt tải, số trình duyệt truy cập ẩn danh ước tính, hoạt động theo ngày và các sự kiện gần đây.
+
+Dự án minh họa các khái niệm của ứng dụng đám mây và việc tách metadata khỏi nội dung tệp, nhưng phiên bản hiện tại lưu nội dung tệp trên ổ đĩa cục bộ; đây chưa phải dịch vụ lưu trữ đối tượng phân tán dùng cho production. Tích hợp object storage production, triển khai nhiều instance có dự phòng, truyền sự kiện liên tục và giao diện vận hành/quản trị đầy đủ nằm ngoài phạm vi hiện tại. Thông báo, nội dung điều khoản sử dụng và trang minh họa trạng thái UI hiện chỉ mang tính demo, chưa phải tính năng backend hoàn chỉnh. Backend hiện chưa hỗ trợ tạo liên kết trực tiếp từ URL bên ngoài hoặc chỉnh sửa/gia hạn liên kết đã tạo. Số khách truy cập trong analytics được ước tính từ mã định danh trình duyệt ẩn danh, không xác định danh tính từng người.
 
 ### 1.4.2. Target Users
 
-- **Registered users:** Upload files, manage their links, update their profile, and review analytics for files they own.
-- **Recipients:** Open public links or access restricted links when they satisfy the configured conditions.
-- **Guests:** Upload a limited-size file without creating an account and share it through a temporary link.
-- **Project developers and evaluators:** Run the frontend and backend, inspect API behavior, and verify the data model and workflows.
+#### English
+
+- **Registered individual users:** Upload and organize files, create links with suitable access rules, manage sharing, and review analytics for files they own.
+- **Guests without an account:** Share a small file quickly through a temporary link without completing account registration.
+- **File recipients:** Open a shared link and download a file when they meet its access requirements, such as a password, email, or team restriction.
+- **Team owners and members:** Collaborate by managing team membership and sharing eligible links with a team.
+- **Project developers and academic evaluators:** Run the application, inspect its API and data model, and evaluate its cloud-computing concepts and end-to-end workflows. They are project stakeholders rather than ordinary production users.
+
+#### Tiếng Việt
+
+- **Người dùng cá nhân đã đăng ký:** Tải lên và quản lý tệp, tạo liên kết với quy tắc truy cập phù hợp, quản lý việc chia sẻ và xem thống kê của các tệp mình sở hữu.
+- **Khách chưa có tài khoản:** Chia sẻ nhanh tệp dung lượng nhỏ qua liên kết tạm thời mà không cần đăng ký.
+- **Người nhận tệp:** Mở liên kết được chia sẻ và tải tệp nếu đáp ứng điều kiện truy cập, chẳng hạn mật khẩu, email hoặc quyền thành viên nhóm.
+- **Chủ sở hữu và thành viên nhóm:** Cộng tác bằng cách quản lý thành viên và chia sẻ các liên kết đủ điều kiện trong nhóm.
+- **Nhà phát triển và giảng viên/người đánh giá học phần:** Chạy ứng dụng, kiểm tra API và mô hình dữ liệu, đánh giá các khái niệm điện toán đám mây cũng như quy trình đầu-cuối. Đây là các bên liên quan của đồ án, không phải nhóm người dùng production thông thường.
 
 # CHAPTER 2. THEORETICAL BACKGROUND
 
@@ -146,6 +176,34 @@ Multer handles multipart uploads in the NestJS/Express request pipeline. Authent
 - **Swagger:** Publishes an interactive API description at `/api/docs`.
 - **Vitest:** Runs focused unit tests for services.
 - **ESLint / Oxlint:** Checks frontend and backend source code.
+
+### 2.2.6. Frontend Technologies, Techniques, and Application
+
+#### English
+
+The frontend combines the following technologies and implementation techniques:
+
+- **Next.js 16 App Router, React 19, and TypeScript:** Route files under `src/app/` define application pages, while reusable screens and UI components are organized under `src/components/`. TypeScript types describe API data and component contracts.
+- **Client-side interactivity and state:** Interactive screens use React Client Components, hooks, and an application-wide React Context provider for user/session state, theme, file lists, and feedback messages. Browser storage persists selected session and appearance information between visits.
+- **Typed REST API integration:** A shared API helper uses the browser `fetch` API, attaches the bearer token and anonymous analytics identifier where applicable, handles HTTP/API errors, and supports JSON requests, multipart `FormData` uploads, and blob-based downloads. The Next.js rewrite maps `/api/backend/:path*` to the backend configured by `XFILE_BACKEND_URL`, keeping browser requests on the frontend origin.
+- **Interactive file-sharing UI:** The upload screen supports file selection and drag-and-drop. Forms and screens provide client-side interaction, loading/error feedback, and sharing controls. The `qrcode` package generates QR-code images for share links.
+- **Analytics presentation:** The Analytics screen fetches the selected file's metrics and chosen 7-, 30-, or 90-day range from the API. Its daily bar chart is rendered with ordinary React elements and CSS; no dedicated charting library is used.
+- **Styling and visual assets:** The application uses authored global and feature-specific CSS, CSS custom properties for light/dark themes, SVG assets, and the Inter/Manrope variable fonts. Tailwind CSS and its PostCSS plugin are present in the dependency/configuration setup, but the inspected UI styling is primarily implemented in CSS rather than Tailwind utility classes.
+
+The frontend is a presentation and interaction layer, not the security authority: the backend is responsible for authenticating requests and enforcing file ownership, link permissions, and expiration rules.
+
+#### Tiếng Việt
+
+Frontend kết hợp các công nghệ và kỹ thuật triển khai sau:
+
+- **Next.js 16 App Router, React 19 và TypeScript:** Các tệp route trong `src/app/` định nghĩa trang; các màn hình và thành phần giao diện dùng lại được tổ chức trong `src/components/`. TypeScript mô tả kiểu dữ liệu API và hợp đồng giữa các component.
+- **Tương tác và quản lý trạng thái phía client:** Các màn hình có tương tác sử dụng React Client Components, hooks và React Context dùng chung toàn ứng dụng để quản lý trạng thái người dùng/phiên đăng nhập, giao diện sáng/tối, danh sách tệp và thông báo phản hồi. Một số thông tin phiên và giao diện được lưu trong bộ nhớ trình duyệt để duy trì giữa các lần truy cập.
+- **Tích hợp REST API có kiểu dữ liệu:** Hàm API dùng `fetch` của trình duyệt, đính kèm bearer token và mã định danh analytics ẩn danh khi phù hợp, xử lý lỗi HTTP/API, đồng thời hỗ trợ request JSON, tải tệp multipart bằng `FormData` và tải xuống dưới dạng blob. Rewrite của Next.js chuyển `/api/backend/:path*` tới backend được cấu hình bằng `XFILE_BACKEND_URL`, để trình duyệt gọi qua cùng origin của frontend.
+- **Giao diện chia sẻ tệp có tương tác:** Trang tải lên hỗ trợ chọn tệp và kéo-thả. Form/màn hình xử lý tương tác phía client, trạng thái đang tải/lỗi và các thao tác chia sẻ. Thư viện `qrcode` tạo ảnh QR cho liên kết chia sẻ.
+- **Trình bày analytics:** Màn hình Analytics gọi API để lấy số liệu của tệp được chọn theo khoảng 7, 30 hoặc 90 ngày. Biểu đồ cột theo ngày được dựng bằng các phần tử React thông thường và CSS; dự án không dùng thư viện biểu đồ chuyên dụng.
+- **CSS và tài nguyên giao diện:** Ứng dụng dùng CSS tự viết ở cấp toàn cục và theo từng nhóm màn hình, CSS custom properties cho giao diện sáng/tối, tài nguyên SVG và font Inter/Manrope dạng variable. Tailwind CSS cùng PostCSS plugin có trong dependency/cấu hình, nhưng phần giao diện đã kiểm tra chủ yếu được tạo bằng CSS thay vì các utility class của Tailwind.
+
+Frontend đảm nhiệm trình bày và tương tác, không phải ranh giới bảo mật: backend chịu trách nhiệm xác thực request và áp dụng quyền sở hữu tệp, quyền truy cập liên kết cũng như điều kiện hết hạn.
 
 ## 2.3. Data Model and Analytics Metrics
 
@@ -290,17 +348,127 @@ These checks validate compilation and service-level behavior. They do not consti
 
 ### 3.5.2. User Interface Results
 
-The main implemented screens and flows include account registration/sign-in, authenticated upload, guest upload, dashboard/file-link management, share-link viewing/downloading, profile and password settings, and Analytics. The Analytics screen displays:
+The following sections describe xFile's interface and user workflows. Each section includes a presentation script and a placeholder for an actual screenshot. Pages identified as demonstrations do not represent data or operations persisted by the backend.
 
-1. A file selector and a time-range selector.
-2. View and download totals for the selected period.
-3. Unique anonymous browser visitors.
-4. The most recent recorded access time.
-5. Lifetime totals.
-6. A daily view/download chart.
-7. A recent activity list and the selected share-link path.
+#### 3.5.2.1. Home Page and Public Navigation
 
-Screens that do not yet have corresponding backend API support may remain incomplete or demonstrative; they should not be treated as operational capabilities until connected to implemented endpoints.
+The home page introduces xFile, its key benefits, and entry points for uploading a file, registering, or signing in. The public navigation provides quick access to the home, sign-in, and registration pages; the interface also includes a light/dark theme toggle. The Terms of Service page is accessible from the footer. Note: the home page currently states that guests can upload files up to 200 MB, while the actual guest-upload API limit is 50 MB.
+
+**Presentation script:** “This is the xFile home page. Users can learn about the system, start uploading a file without an account, or create an account to access advanced file-management and sharing features.”
+
+**Screenshot placeholder:** `[Insert screenshot 3.5.2.1 – xFile home page and navigation]`
+
+#### 3.5.2.2. Account Registration and Email Verification
+
+The registration form collects an email address, username, password, and password confirmation. Before submitting, the interface validates the email format, username rules, and password strength. After the account is created, the user enters the six-digit OTP sent to their email to verify the account.
+
+**Presentation script:** “Users create an account with an email address and username. The system requires email verification with an OTP before they can sign in and manage files.”
+
+**Screenshot placeholder:** `[Insert screenshot 3.5.2.2 – Registration form and OTP entry screen]`
+
+#### 3.5.2.3. Sign-In and Session Management
+
+Users sign in with their email address and password. After successful sign-in, the interface navigates to the Dashboard. Users who do not yet have an account can go to registration or password recovery. The signed-in session is used for requests that require authentication.
+
+**Presentation script:** “After verifying their email, users sign in to access their personal workspace. The file- and team-management screens use this session to make authenticated API requests.”
+
+**Screenshot placeholder:** `[Insert screenshot 3.5.2.3 – Sign-in screen]`
+
+#### 3.5.2.4. Password Recovery and Reset
+
+Users enter their email address to request an OTP, verify the code, and create a new password. The interface validates the OTP, password length and composition, and whether the password confirmation matches. This workflow is connected to the corresponding authentication APIs.
+
+**Presentation script:** “If users forget their password, they can request an OTP by email, verify the code, and set a new password without signing in first.”
+
+**Screenshot placeholder:** `[Insert screenshot 3.5.2.4 – OTP request, verification, and password reset screens]`
+
+#### 3.5.2.5. File Upload With or Without an Account
+
+The upload screen supports selecting a file from the device or dragging and dropping it. Guests can upload files up to 50 MB and receive a share link that expires after 24 hours; signed-in users can upload files up to 500 MB. After a successful upload, the system creates a share link. The interface includes a tab for entering a URL, but the backend does not currently support creating a share link from a URL; attempting this displays an unavailable-feature message.
+
+**Presentation script:** “xFile supports quick sharing for guests and larger file uploads for signed-in users. After selecting a file from their device, users create a link and proceed to the sharing screen.”
+
+**Screenshot placeholder:** `[Insert screenshot 3.5.2.5 – File drop zone, file picker, and upload-size limits]`
+
+#### 3.5.2.6. Creating a Link and Configuring Access
+
+Signed-in users can select a file and configure its link: public, private, restricted by email, or restricted to a team; enable password protection; choose no expiration, expiration by time, or expiration after a download limit; and set a custom path. A summary screen displays the settings before the file and link creation request is sent to the backend. The backend does not currently support editing an existing link's settings, so users must create a new link to apply different settings.
+
+**Presentation script:** “When creating a link, the owner chooses who can access it and can set a password, expiration time, or download limit. The summary makes it possible to review the configuration before creating the link.”
+
+**Screenshot placeholder:** `[Insert screenshot 3.5.2.6 – Link creation form and sharing-settings summary]`
+
+#### 3.5.2.7. Sharing Links and QR Codes
+
+After a link is created, the confirmation page displays the file information, sharing status, URL, and QR code. Users can copy the link or use the device's sharing feature when supported by the browser. For team links, the team interface also supports viewing and downloading the QR code as a PNG image.
+
+**Presentation script:** “Once a link is created, users can share its URL directly or share the QR code. Recipients can scan the code to open the corresponding sharing page or link.”
+
+**Screenshot placeholder:** `[Insert screenshot 3.5.2.7 – Link-ready page with URL and QR code]`
+
+#### 3.5.2.8. Opening a Share Link and Downloading a File
+
+Recipients open a share link to view file information and download the file. Before returning the file, the backend checks the link status, expiration, password, and configured access conditions. Expired or invalid links, or links whose access conditions are not met, cannot be used to download the file.
+
+**Presentation script:** “Recipients do not need to access the owner's management dashboard. When a link is opened, the system checks access permissions on the backend before allowing the file to be downloaded.”
+
+**Screenshot placeholder:** `[Insert screenshot 3.5.2.8 – Recipient file-details and download page, including a password-protected link if available]`
+
+#### 3.5.2.9. Dashboard and Link Management
+
+The Dashboard displays the number of active links, visits, downloads, and links nearing expiration. The list supports searching by filename or link, filtering by status or access mode, sorting, and pagination. Users can open the sharing page, view analytics, or delete a link. The edit-permissions/extend button displays a message that the backend does not yet support updating an existing link.
+
+**Presentation script:** “The Dashboard helps owners monitor their links, quickly find them by name or status, and use the supported management actions, such as opening the sharing page, viewing analytics, and deleting a link.”
+
+**Screenshot placeholder:** `[Insert screenshot 3.5.2.9 – Dashboard table, filters, and summary metrics]`
+
+#### 3.5.2.10. View and Download Analytics
+
+The Analytics page lets users select a file and a 7-, 30-, or 90-day period. It displays views, downloads, unique anonymous browser visitors, the most recent access time, all-time totals, a daily activity chart, and a recent-activity list. Loading and API-error states are shown separately.
+
+**Presentation script:** “Owners can select a file and time period to review sharing activity. The analytics include view and download totals, a daily chart, and recent events. Unique visitors are estimated using an anonymous browser identifier.”
+
+**Screenshot placeholder:** `[Insert screenshot 3.5.2.10 – Analytics page with time-range selector, metrics, and chart]`
+
+#### 3.5.2.11. Team Management and File Sharing
+
+The Team Management page supports creating, renaming, and deleting teams; viewing members; inviting members by email; updating roles; removing members; leaving a team; and transferring ownership, subject to permissions. Users can share an existing link with a team, set a sharing expiration, remove a link from the team, create or download a QR code, and download a file using QR content. A password-protected link may require a password for download.
+
+**Presentation script:** “In addition to personal sharing, xFile supports team collaboration. Owners and administrators can manage members and shared links, while QR codes provide a convenient way to open or download files.”
+
+**Screenshot placeholder:** `[Insert screenshot 3.5.2.11 – Team management page, member list, and team links]`
+
+#### 3.5.2.12. Account and Appearance Settings
+
+The Settings page lets users update their display name, change their password, choose a light or dark theme, and sign out. After a successful password change, the current session ends and the user is redirected to the sign-in page.
+
+**Presentation script:** “Users can update their profile information, change their password, and customize the appearance. Profile and password updates are sent to the backend.”
+
+**Screenshot placeholder:** `[Insert screenshot 3.5.2.12 – Account, security, and appearance settings]`
+
+#### 3.5.2.13. Notifications – Demonstration Interface
+
+The Notifications page currently uses a sample-data list. Users can switch between all and unread notifications, mark notifications as read, and view demonstration dialogs. Events such as links nearing expiration, link reports, or new team members are not currently supplied by a backend notification service.
+
+**Presentation script:** “This page demonstrates how notifications are presented and handled. Its current content is sample data in the interface, not notifications synchronized from the backend.”
+
+**Screenshot placeholder:** `[Insert screenshot 3.5.2.13 – Notifications page and all/unread filters]`
+
+#### 3.5.2.14. Terms of Service – Illustrative Content
+
+The Terms of Service page displays sections about service use, account responsibilities, file access, and privacy. The content is explicitly marked as illustrative and should be replaced with the official policy before release.
+
+**Presentation script:** “The Terms of Service page introduces key topics related to using the service and sharing files. Its current content is illustrative and is not the final legal policy.”
+
+**Screenshot placeholder:** `[Insert screenshot 3.5.2.14 – Terms of Service page]`
+
+#### 3.5.2.15. UI States – Demonstration Page
+
+The UI States page presents design states such as default, error, and disabled form fields; upload progress; oversized files; empty lists; and confirmation dialogs. This is an interactive demonstration page and does not perform sample actions such as deleting a link or cancelling an upload against real data.
+
+**Presentation script:** “This page brings together interface states to demonstrate how the system responds to common situations. The interactions here are for demonstrating UI states only.”
+
+**Screenshot placeholder:** `[Insert screenshot 3.5.2.15 – UI States page with error, upload, and confirmation states]`
 
 ### 3.5.3. Functional Verification and Limitations
 
@@ -324,7 +492,7 @@ Screens that do not yet have corresponding backend API support may remain incomp
 - Unique visitors are approximated by a persistent browser identifier. Different browsers/devices or cleared browser storage are counted separately; this is not person-level identity.
 - The Analytics API has been build- and unit-tested, but should still be exercised against the configured PostgreSQL database after migration.
 - The project is not configured in the inspected repositories as a fully orchestrated Docker Compose deployment.
-- The frontend/backend integration is incomplete for some screens or product ideas (notably complete team management and password recovery). Verify endpoint availability before relying on those operations.
+- Notifications and the terms/UI-state pages contain demonstrative content rather than live notification delivery or finalized policy. Editing or extending an existing share link and creating a share link directly from an external URL are not currently supported.
 - Production hardening—shared durable storage, backups, rate limiting, operational monitoring, HTTPS/reverse-proxy setup, and load testing—remains necessary before a public production deployment.
 
 # CONCLUSION

@@ -46,19 +46,19 @@ export function Background() {
   </div>;
 }
 export function Brand() {
-  return <Link href="/" className="brand" aria-label="xFile – Trang chủ"><span className="brand-mark"><img className="theme-icon theme-icon-ink" alt="" src="/assets/home/imgIconFile.svg" /></span><span>xFile</span></Link>;
+  return <Link href="/" className="brand" aria-label="xFile – Home"><span className="brand-mark"><img className="theme-icon theme-icon-ink" alt="" src="/assets/home/imgIconFile.svg" /></span><span>xFile</span></Link>;
 }
 export function ThemeToggle() {
   const { theme, setTheme } = useApp();
-  return <button className="icon-button theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"} title={theme === "dark" ? "Giao diện sáng" : "Giao diện tối"}><Icon name={theme === "dark" ? "sun" : "moon"} /></button>;
+  return <button className="icon-button theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} title={theme === "dark" ? "Light theme" : "Dark theme"}><Icon name={theme === "dark" ? "sun" : "moon"} /></button>;
 }
 export function Navigation() {
   const pathname = usePathname(); const { user } = useApp();
   if (workspaceRoutes.some((route) => pathname.startsWith(route))) return null;
-  return <header className="public-nav"><Brand /><div className="nav-spacer" /><nav aria-label="Điều hướng chính"><Button href={user ? "/settings" : "/login"} variant="ghost">{user ? user.name : "Đăng nhập"}</Button><Button href={user ? "/dashboard" : "/register"}>{user ? "Tổng quan" : "Đăng ký"}</Button></nav><ThemeToggle /></header>;
+  return <header className="public-nav"><Brand /><div className="nav-spacer" /><nav aria-label="Main navigation"><Button href={user ? "/settings" : "/login"} variant="ghost">{user ? user.name : "Sign in"}</Button><Button href={user ? "/dashboard" : "/register"}>{user ? "Dashboard" : "Register"}</Button></nav><ThemeToggle /></header>;
 }
 const navItems: { key: string; label: string; icon: IconName }[] = [
-  { key: "dashboard", label: "Tổng quan", icon: "home" }, { key: "create", label: "Tạo link mới", icon: "plus" }, { key: "analytics", label: "Phân tích", icon: "chart" }, { key: "teams", label: "Quản lý nhóm", icon: "team" }, { key: "notifications", label: "Thông báo", icon: "bell" }, { key: "settings", label: "Cài đặt", icon: "settings" },
+  { key: "dashboard", label: "Dashboard", icon: "home" }, { key: "create", label: "Create link", icon: "plus" }, { key: "analytics", label: "Analytics", icon: "chart" }, { key: "teams", label: "Teams", icon: "team" }, { key: "notifications", label: "Notifications", icon: "bell" }, { key: "settings", label: "Settings", icon: "settings" },
 ];
 export function WorkspaceShell({ children, active, uploadFileSize }: { children: React.ReactNode; active: string; uploadFileSize?: { bytes: number; label: string } }) {
   const { user, signOut, toast } = useApp(); const router = useRouter(); const [open, setOpen] = useState(false);
@@ -72,11 +72,11 @@ export function WorkspaceShell({ children, active, uploadFileSize }: { children:
     return `/assets/workspace/${screen}/imgIcon${iconName}.svg`;
   }
   return <div className="workspace-shell">
-    <button className="mobile-menu icon-button" aria-label="Mở menu" aria-expanded={open} onClick={() => setOpen(!open)}>☰</button>
-    {open && <button className="sidebar-scrim" aria-label="Đóng menu" onClick={() => setOpen(false)} />}
-    <aside className={`sidebar ${open ? "sidebar-open" : ""}`}><Brand /><nav aria-label="Không gian làm việc">{navItems.map((item) => <Link key={item.key} href={`/${item.key}`} onClick={() => setOpen(false)} className={`sidebar-link ${active === item.key ? "sidebar-link-active" : ""}`} aria-current={active === item.key ? "page" : undefined}><img className={`sidebar-icon theme-icon${active === item.key ? " theme-icon-primary" : ""}`} src={sidebarAsset(item)} alt="" /><span>{item.label}</span></Link>)}</nav>
-      <div className="sidebar-bottom"><Panel className="storage-panel"><p>GIỚI HẠN UPLOAD</p><h3>{uploadLimitMb} MB <span>/ file</span></h3><div className="storage-track" role="progressbar" aria-label="Dung lượng file được chọn so với giới hạn" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(uploadPercentage)}><span style={{ width: `${uploadPercentage}%` }} /></div><p className="storage-caption">{uploadFileSize ? `${uploadFileSize.label} / ${uploadLimitMb} MB đã chọn` : `Tối đa ${uploadLimitMb} MB mỗi file`}</p></Panel><div className="sidebar-user"><span className="avatar">XF</span><div><strong>{user?.name || "Tài khoản"}</strong><small>Tài khoản cá nhân</small></div><button className="icon-button" aria-label="Đăng xuất" title="Đăng xuất" onClick={() => { signOut(); toast("Đã đăng xuất"); router.push("/"); }}>↪</button></div></div>
+    <button className="mobile-menu icon-button" aria-label="Open menu" aria-expanded={open} onClick={() => setOpen(!open)}>☰</button>
+    {open && <button className="sidebar-scrim" aria-label="Close menu" onClick={() => setOpen(false)} />}
+    <aside className={`sidebar ${open ? "sidebar-open" : ""}`}><Brand /><nav aria-label="Workspace">{navItems.map((item) => <Link key={item.key} href={`/${item.key}`} onClick={() => setOpen(false)} className={`sidebar-link ${active === item.key ? "sidebar-link-active" : ""}`} aria-current={active === item.key ? "page" : undefined}><img className={`sidebar-icon theme-icon${active === item.key ? " theme-icon-primary" : ""}`} src={sidebarAsset(item)} alt="" /><span>{item.label}</span></Link>)}</nav>
+      <div className="sidebar-bottom"><Panel className="storage-panel"><p>UPLOAD LIMIT</p><h3>{uploadLimitMb} MB <span>/ file</span></h3><div className="storage-track" role="progressbar" aria-label="Selected file size relative to upload limit" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(uploadPercentage)}><span style={{ width: `${uploadPercentage}%` }} /></div><p className="storage-caption">{uploadFileSize ? `${uploadFileSize.label} of ${uploadLimitMb} MB selected` : `Maximum ${uploadLimitMb} MB per file`}</p></Panel><div className="sidebar-user"><span className="avatar">XF</span><div><strong>{user?.name || "Account"}</strong><small>Personal account</small></div><button className="icon-button" aria-label="Sign out" title="Sign out" onClick={() => { signOut(); toast("Signed out."); router.push("/"); }}>↪</button></div></div>
     </aside>
-    <div className="workspace-main"><header className="workspace-topbar"><p>Không gian cá nhân</p><div className="workspace-topbar-actions"><ThemeToggle /><Link href="/notifications" className="icon-button" aria-label="Thông báo"><Icon name="bell" /><span className="notification-dot" /></Link><Link href="/settings" className="workspace-account">{user?.name || "Minh Lâm"}</Link></div></header><main className="workspace-content">{children}</main></div>
+    <div className="workspace-main"><header className="workspace-topbar"><p>Personal workspace</p><div className="workspace-topbar-actions"><ThemeToggle /><Link href="/notifications" className="icon-button" aria-label="Notifications"><Icon name="bell" /><span className="notification-dot" /></Link><Link href="/settings" className="workspace-account">{user?.name || "Alex Morgan"}</Link></div></header><main className="workspace-content">{children}</main></div>
   </div>;
 }

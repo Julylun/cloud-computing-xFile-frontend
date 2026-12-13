@@ -80,11 +80,11 @@ export async function apiRequest<T>(
   try {
     response = await fetch(`/api/backend${path}`, { ...options, headers });
   } catch {
-    throw new ApiError("Không thể kết nối máy chủ. Hãy kiểm tra backend đang chạy.", 0);
+    throw new ApiError("Unable to connect to the server. Check that the backend is running.", 0);
   }
 
   if (!response.ok) {
-    let message = `Yêu cầu thất bại (${response.status}).`;
+    let message = `Request failed (${response.status}).`;
     try {
       const body = (await response.json()) as ApiErrorResponse;
       if (Array.isArray(body.message)) message = body.message.join(", ");
@@ -118,11 +118,11 @@ export async function apiRequestFile(
   try {
     response = await fetch(`/api/backend${path}`, { ...options, headers });
   } catch {
-    throw new ApiError("Không thể kết nối máy chủ. Hãy kiểm tra backend đang chạy.", 0);
+    throw new ApiError("Unable to connect to the server. Check that the backend is running.", 0);
   }
 
   if (!response.ok) {
-    let message = `Yêu cầu thất bại (${response.status}).`;
+    let message = `Request failed (${response.status}).`;
     try {
       const body = (await response.json()) as ApiErrorResponse;
       if (Array.isArray(body.message)) message = body.message.join(", ");
@@ -161,10 +161,10 @@ export async function downloadSharedFile(path: string, password?: string) {
   try {
     response = await fetch(`/api/backend${path}/download`, { headers });
   } catch {
-    throw new ApiError("Không thể kết nối máy chủ. Hãy kiểm tra backend đang chạy.", 0);
+    throw new ApiError("Unable to connect to the server. Check that the backend is running.", 0);
   }
   if (!response.ok) {
-    let message = `Không thể tải file (${response.status}).`;
+    let message = `Unable to download file (${response.status}).`;
     try {
       const body = (await response.json()) as ApiErrorResponse;
       if (Array.isArray(body.message)) message = body.message.join(", ");
@@ -190,7 +190,7 @@ function getAnalyticsVisitorId() {
 
 function formatSize(bytes: number) {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 }).format(bytes / 1024 / 1024)} MB`;
+  return `${new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }).format(bytes / 1024 / 1024)} MB`;
 }
 
 export function toDemoFile(link: BackendLink) {

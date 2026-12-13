@@ -47,7 +47,7 @@ type TeamQr = {
 function formatSize(bytes: number) {
   if (!Number.isFinite(bytes)) return "—";
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 }).format(bytes / 1024 / 1024)} MB`;
+  return `${new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }).format(bytes / 1024 / 1024)} MB`;
 }
 
 function saveBlob(blob: Blob, filename: string) {
@@ -111,7 +111,7 @@ export function TeamsScreen() {
       setTeamId(current => result.some(item => String(item.id) === current) ? current : String(result[0]?.id ?? ""));
       setError("");
     }).catch(requestError => {
-      if (active) setError(errorMessage(requestError, "Không thể tải danh sách nhóm."));
+      if (active) setError(errorMessage(requestError, "Unable to load teams."));
     });
     return () => { active = false; };
   }, [accessToken, user]);
@@ -126,7 +126,7 @@ export function TeamsScreen() {
       setLinksTeamId(selectedTeamId);
       setLinksError(null);
     }).catch(requestError => {
-      if (active) setLinksError({ teamId: selectedTeamId, message: errorMessage(requestError, "Không thể tải links của nhóm.") });
+      if (active) setLinksError({ teamId: selectedTeamId, message: errorMessage(requestError, "Unable to load team links.") });
     });
     return () => { active = false; };
   }, [accessToken, selectedTeamId]);
@@ -151,9 +151,9 @@ export function TeamsScreen() {
       applyTeam(created);
       setNewName("");
       setShowCreate(false);
-      toast("Đã tạo nhóm.");
+      toast("Team created.");
     } catch (requestError) {
-      setError(errorMessage(requestError, "Không thể tạo nhóm."));
+      setError(errorMessage(requestError, "Unable to create the team."));
     } finally {
       setPending("");
     }
@@ -171,9 +171,9 @@ export function TeamsScreen() {
       });
       applyTeam(updated);
       setEmail("");
-      toast("Đã thêm thành viên vào nhóm.");
+      toast("Member added to the team.");
     } catch (requestError) {
-      setError(errorMessage(requestError, "Không thể thêm thành viên."));
+      setError(errorMessage(requestError, "Unable to add the member."));
     } finally {
       setPending("");
     }
@@ -189,16 +189,16 @@ export function TeamsScreen() {
         body: JSON.stringify({ role }),
       });
       applyTeam(updated);
-      toast("Đã cập nhật vai trò thành viên.");
+      toast("Member role updated.");
     } catch (requestError) {
-      setError(errorMessage(requestError, "Không thể cập nhật vai trò."));
+      setError(errorMessage(requestError, "Unable to update the role."));
     } finally {
       setPending("");
     }
   }
 
   async function removeMember(member: TeamMember) {
-    if (!team || !window.confirm(`Xóa ${member.display_name} khỏi nhóm?`)) return;
+    if (!team || !window.confirm(`Remove ${member.display_name} from the team?`)) return;
     setPending(`remove-${member.user_id}`);
     setError("");
     try {
@@ -207,20 +207,20 @@ export function TeamsScreen() {
         const remaining = teams.filter(item => item.id !== team.id);
         setTeams(remaining);
         setTeamId(String(remaining[0]?.id ?? ""));
-        toast("Bạn đã rời nhóm.");
+        toast("You left the team.");
       } else {
         applyTeam(updated);
-        toast("Đã xóa thành viên.");
+        toast("Member removed.");
       }
     } catch (requestError) {
-      setError(errorMessage(requestError, "Không thể xóa thành viên."));
+      setError(errorMessage(requestError, "Unable to remove the member."));
     } finally {
       setPending("");
     }
   }
 
   async function transferOwnership(userId: number) {
-    if (!team || !window.confirm("Chuyển quyền chủ sở hữu cho thành viên này?")) return;
+    if (!team || !window.confirm("Transfer ownership to this member?")) return;
     setPending("transfer");
     setError("");
     try {
@@ -229,9 +229,9 @@ export function TeamsScreen() {
         body: JSON.stringify({ new_owner_user_id: userId }),
       });
       applyTeam(updated);
-      toast("Đã chuyển quyền chủ sở hữu.");
+      toast("Team ownership transferred.");
     } catch (requestError) {
-      setError(errorMessage(requestError, "Không thể chuyển quyền chủ sở hữu."));
+      setError(errorMessage(requestError, "Unable to transfer ownership."));
     } finally {
       setPending("");
     }
@@ -249,16 +249,16 @@ export function TeamsScreen() {
       });
       applyTeam(updated);
       setTeamNameEdit(null);
-      toast("Đã đổi tên nhóm.");
+      toast("Team renamed.");
     } catch (requestError) {
-      setError(errorMessage(requestError, "Không thể đổi tên nhóm."));
+      setError(errorMessage(requestError, "Unable to rename the team."));
     } finally {
       setPending("");
     }
   }
 
   async function deleteTeam() {
-    if (!team || !window.confirm(`Xóa nhóm "${team.name}"?`)) return;
+    if (!team || !window.confirm(`Delete the "${team.name}" team?`)) return;
     setPending("delete");
     setError("");
     try {
@@ -266,9 +266,9 @@ export function TeamsScreen() {
       const remaining = teams.filter(item => item.id !== team.id);
       setTeams(remaining);
       setTeamId(String(remaining[0]?.id ?? ""));
-      toast("Đã xóa nhóm.");
+      toast("Team deleted.");
     } catch (requestError) {
-      setError(errorMessage(requestError, "Không thể xóa nhóm."));
+      setError(errorMessage(requestError, "Unable to delete the team."));
     } finally {
       setPending("");
     }
@@ -279,7 +279,7 @@ export function TeamsScreen() {
     if (!team) return;
     const expiresAt = shareExpiry ? new Date(shareExpiry) : null;
     if (expiresAt && (!Number.isFinite(expiresAt.getTime()) || expiresAt.getTime() <= Date.now())) {
-      setError("Thời hạn chia sẻ phải nằm trong tương lai.");
+      setError("The sharing expiration must be in the future.");
       return;
     }
     setPending("share");
@@ -296,25 +296,25 @@ export function TeamsScreen() {
       setLinksTeamId(team.id);
       setShareLinkId("");
       setShareExpiry("");
-      toast("Đã chia sẻ link vào nhóm.");
+      toast("Link shared with the team.");
     } catch (requestError) {
-      setError(errorMessage(requestError, "Không thể chia sẻ link vào nhóm."));
+      setError(errorMessage(requestError, "Unable to share the link with the team."));
     } finally {
       setPending("");
     }
   }
 
   async function removeLink(link: TeamLink) {
-    if (!team || !window.confirm(`Gỡ "${link.file.original_name}" khỏi nhóm? File và link gốc sẽ không bị xóa.`)) return;
+    if (!team || !window.confirm(`Remove "${link.file.original_name}" from the team? The original file and link will not be deleted.`)) return;
     setPending(`unlink-${link.id}`);
     setError("");
     try {
       await apiRequest(`/teams/${team.id}/links/${link.id}`, { method: "DELETE" });
       setLinks(current => current.filter(item => item.id !== link.id));
       setQr(current => current?.link_id === link.id ? null : current);
-      toast("Đã gỡ link khỏi nhóm.");
+      toast("Link removed from the team.");
     } catch (requestError) {
-      setError(errorMessage(requestError, "Không thể gỡ link khỏi nhóm."));
+      setError(errorMessage(requestError, "Unable to remove the link from the team."));
     } finally {
       setPending("");
     }
@@ -328,7 +328,7 @@ export function TeamsScreen() {
       const result = await apiRequest<TeamQr>(`/teams/${team.id}/links/${link.id}/qr`);
       setQr(result);
     } catch (requestError) {
-      setError(errorMessage(requestError, "Không thể tạo mã QR."));
+      setError(errorMessage(requestError, "Unable to generate the QR code."));
     } finally {
       setPending("");
     }
@@ -342,7 +342,7 @@ export function TeamsScreen() {
       const { blob } = await apiRequestFile(`/teams/${team.id}/links/${qr.link_id}/qr/image`);
       saveBlob(blob, `qr-team-${team.id}-link-${qr.link_id}.png`);
     } catch (requestError) {
-      setError(errorMessage(requestError, "Không thể tải ảnh QR."));
+      setError(errorMessage(requestError, "Unable to download the QR code image."));
     } finally {
       setPending("");
     }
@@ -351,9 +351,9 @@ export function TeamsScreen() {
   async function copyQrLink(url: string) {
     try {
       await navigator.clipboard.writeText(url);
-      toast("Đã sao chép đường dẫn QR.");
+      toast("QR link copied.");
     } catch {
-      setError("Không thể sao chép đường dẫn.");
+      setError("Unable to copy the link.");
     }
   }
 
@@ -367,47 +367,47 @@ export function TeamsScreen() {
         body: JSON.stringify({ qr_content: qrContent.trim(), ...(qrPassword ? { password: qrPassword } : {}) }),
       });
       saveBlob(result.blob, result.filename || "xfile-download");
-      toast("Đã tải file.");
+      toast("File downloaded.");
     } catch (requestError) {
-      setError(errorMessage(requestError, "Không thể tải file bằng mã QR."));
+      setError(errorMessage(requestError, "Unable to download the file using the QR code."));
     } finally {
       setPending("");
     }
   }
 
   return <WorkspaceShell active="teams"><div className="ws-screen">
-    <div className="ws-heading"><div><h1>Làm việc cùng nhau</h1><p>Quản lý thành viên, link chia sẻ và mã QR của các nhóm.</p></div></div>
-    {!user || !accessToken ? <Panel className="ws-empty"><h2>Đăng nhập để quản lý nhóm</h2><p>Các tính năng nhóm chỉ dành cho thành viên đã đăng nhập.</p><Button href="/login">Đăng nhập</Button></Panel> : <>
+    <div className="ws-heading"><div><h1>Work together</h1><p>Manage team members, shared links, and QR codes.</p></div></div>
+    {!user || !accessToken ? <Panel className="ws-empty"><h2>Sign in to manage teams</h2><p>Team features are available to signed-in members only.</p><Button href="/login">Sign in</Button></Panel> : <>
       {error && <Panel className="ws-analytics-error" role="alert"><p>{error}</p></Panel>}
-      <div className="ws-team-select"><select aria-label="Chọn nhóm" value={teamId} onChange={event => setTeamId(event.target.value)}><option value="">{teamsLoading ? "Đang tải nhóm…" : "Chọn nhóm"}</option>{userTeams.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>{team && <span className="ws-badge ws-cyan">{team.members.length} thành viên</span>}<Button className="ws-new-team" onClick={() => setShowCreate(value => !value)}>Tạo nhóm mới</Button></div>
-      {showCreate && <Panel className="ws-team-form-panel"><form onSubmit={createTeam}><label> Tên nhóm<input required maxLength={255} value={newName} onChange={event => setNewName(event.target.value)} placeholder="Ví dụ: Nhóm đồ án" /></label><Button type="submit" disabled={pending === "create"}>{pending === "create" ? "Đang tạo…" : "Tạo nhóm"}</Button></form></Panel>}
-      {!team ? <Panel className="ws-empty"><h2>{teamsLoading ? "Đang tải danh sách nhóm…" : userTeams.length ? "Chọn một nhóm" : "Chưa có nhóm nào"}</h2><p>{userTeams.length ? "Chọn nhóm phía trên để xem thành viên và links." : "Tạo nhóm đầu tiên để bắt đầu chia sẻ với đồng đội."}</p>{!userTeams.length && <Button onClick={() => setShowCreate(true)}>Tạo nhóm mới</Button>}</Panel> : <>
+      <div className="ws-team-select"><select aria-label="Select a team" value={teamId} onChange={event => setTeamId(event.target.value)}><option value="">{teamsLoading ? "Loading teams…" : "Select a team"}</option>{userTeams.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>{team && <span className="ws-badge ws-cyan">{team.members.length} members</span>}<Button className="ws-new-team" onClick={() => setShowCreate(value => !value)}>Create team</Button></div>
+      {showCreate && <Panel className="ws-team-form-panel"><form onSubmit={createTeam}><label>Team name<input required maxLength={255} value={newName} onChange={event => setNewName(event.target.value)} placeholder="e.g. Project team" /></label><Button type="submit" disabled={pending === "create"}>{pending === "create" ? "Creating…" : "Create team"}</Button></form></Panel>}
+      {!team ? <Panel className="ws-empty"><h2>{teamsLoading ? "Loading teams…" : userTeams.length ? "Select a team" : "No teams yet"}</h2><p>{userTeams.length ? "Select a team above to view its members and links." : "Create your first team to start sharing with others."}</p>{!userTeams.length && <Button onClick={() => setShowCreate(true)}>Create team</Button>}</Panel> : <>
         <div className="ws-team-columns">
-          <Panel className="ws-members-panel"><div className="ws-panel-heading"><h2>Thành viên</h2>{isManager && <Button onClick={() => inviteRef.current?.focus()}>Thêm thành viên</Button>}</div>
+          <Panel className="ws-members-panel"><div className="ws-panel-heading"><h2>Members</h2>{isManager && <Button onClick={() => inviteRef.current?.focus()}>Add member</Button>}</div>
             <div className="ws-members">{team.members.map(member => <div className="ws-member" key={member.user_id}><span className="ws-badge ws-cyan ws-initials">{member.display_name.split(" ").map(part => part[0]).slice(0, 2).join("").toUpperCase()}</span><div className="ws-member-info"><strong>{member.display_name || member.email}</strong><small>{member.email}</small></div>
-              {member.role === "owner" ? <span className="ws-owner">Chủ sở hữu</span> : <>
-                {isOwner ? <select aria-label={`Vai trò của ${member.display_name}`} value={member.role} disabled={pending === `role-${member.user_id}`} onChange={event => { void changeRole(member, event.target.value as "admin" | "member"); }}><option value="admin">Quản trị viên</option><option value="member">Thành viên</option></select> : <span className="ws-owner">{member.role === "admin" ? "Quản trị viên" : "Thành viên"}</span>}
-                {isOwner && <Button variant="ghost" disabled={pending === "transfer"} onClick={() => { void transferOwnership(member.user_id); }}>Chuyển chủ</Button>}
-                {(isOwner || member.user_id === user.id || currentMember?.role === "admin" && member.role === "member") && <button className="ws-remove" disabled={pending === `remove-${member.user_id}`} onClick={() => { void removeMember(member); }}>{member.user_id === user.id ? "Rời nhóm" : "Xóa"}</button>}
+              {member.role === "owner" ? <span className="ws-owner">Owner</span> : <>
+                {isOwner ? <select aria-label={`${member.display_name}'s role`} value={member.role} disabled={pending === `role-${member.user_id}`} onChange={event => { void changeRole(member, event.target.value as "admin" | "member"); }}><option value="admin">Administrator</option><option value="member">Member</option></select> : <span className="ws-owner">{member.role === "admin" ? "Administrator" : "Member"}</span>}
+                {isOwner && <Button variant="ghost" disabled={pending === "transfer"} onClick={() => { void transferOwnership(member.user_id); }}>Transfer ownership</Button>}
+                {(isOwner || member.user_id === user.id || currentMember?.role === "admin" && member.role === "member") && <button className="ws-remove" disabled={pending === `remove-${member.user_id}`} onClick={() => { void removeMember(member); }}>{member.user_id === user.id ? "Leave team" : "Remove"}</button>}
               </>}
             </div>)}</div>
-            {isManager && <form className="ws-invite" onSubmit={inviteMember}><label>Email thành viên<input ref={inviteRef} required type="email" placeholder="name@example.com" value={email} onChange={event => setEmail(event.target.value)} /></label><label>Vai trò<select value={inviteRole} onChange={event => setInviteRole(event.target.value as "member" | "admin")}><option value="member">Thành viên</option>{isOwner && <option value="admin">Quản trị viên</option>}</select></label><Button type="submit" disabled={pending === "invite"}>{pending === "invite" ? "Đang thêm…" : "Thêm thành viên"}</Button></form>}
-            {!isManager && <small className="ws-subtle">Bạn có thể tự rời khỏi nhóm.</small>}
+            {isManager && <form className="ws-invite" onSubmit={inviteMember}><label>Member email<input ref={inviteRef} required type="email" placeholder="name@example.com" value={email} onChange={event => setEmail(event.target.value)} /></label><label>Role<select value={inviteRole} onChange={event => setInviteRole(event.target.value as "member" | "admin")}><option value="member">Member</option>{isOwner && <option value="admin">Administrator</option>}</select></label><Button type="submit" disabled={pending === "invite"}>{pending === "invite" ? "Adding…" : "Add member"}</Button></form>}
+            {!isManager && <small className="ws-subtle">You can leave the team at any time.</small>}
           </Panel>
-          <Panel className="ws-team-storage"><h2>Cài đặt nhóm</h2>{isOwner ? <form className="ws-stack" onSubmit={renameTeam}><label>Tên nhóm<input required maxLength={255} value={teamName} onChange={event => setTeamNameEdit({ teamId: team.id, value: event.target.value })} /></label><Button type="submit" disabled={pending === "rename" || teamName.trim() === team.name}>{pending === "rename" ? "Đang lưu…" : "Lưu tên nhóm"}</Button></form> : <><strong>{team.name}</strong><p>Chỉ chủ sở hữu mới có thể đổi tên nhóm.</p></>}
-            <p>{team.members.length} thành viên · Tạo ngày {new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium" }).format(new Date(team.created_at))}</p>
-            {isOwner && <Button variant="danger" onClick={() => { void deleteTeam(); }} disabled={pending === "delete"}>Xóa nhóm</Button>}
+          <Panel className="ws-team-storage"><h2>Team settings</h2>{isOwner ? <form className="ws-stack" onSubmit={renameTeam}><label>Team name<input required maxLength={255} value={teamName} onChange={event => setTeamNameEdit({ teamId: team.id, value: event.target.value })} /></label><Button type="submit" disabled={pending === "rename" || teamName.trim() === team.name}>{pending === "rename" ? "Saving…" : "Save team name"}</Button></form> : <><strong>{team.name}</strong><p>Only the owner can rename this team.</p></>}
+            <p>{team.members.length} members · Created {new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(new Date(team.created_at))}</p>
+            {isOwner && <Button variant="danger" onClick={() => { void deleteTeam(); }} disabled={pending === "delete"}>Delete team</Button>}
           </Panel>
         </div>
-        <Panel className="ws-shared-files ws-team-links"><div className="ws-panel-heading"><h2>Links được chia sẻ trong nhóm</h2><span className="ws-badge ws-cyan">{currentLinks.length} links</span></div>
+        <Panel className="ws-shared-files ws-team-links"><div className="ws-panel-heading"><h2>Links shared with the team</h2><span className="ws-badge ws-cyan">{currentLinks.length} links</span></div>
           {currentLinksError && <p className="ws-error-text" role="alert">{currentLinksError}</p>}
-          {currentLinks.map(link => <article className="ws-team-link" key={link.id}><div className="ws-team-file-info"><span className="ws-file-type">{link.file.mime_type.split("/").pop()?.toUpperCase() || "FILE"}</span><div><strong>{link.file.original_name}</strong><small>{formatSize(Number(link.file.size_bytes))} · {link.uploader.display_name} · {link.download_count} lượt tải</small><a href={link.full_url} target="_blank" rel="noreferrer">{link.full_url}</a></div></div><div className="ws-team-link-actions"><span className={`ws-badge ${link.expires_at ? "ws-amber" : "ws-green"}`}>{link.expires_at ? `Hết hạn ${new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(link.expires_at))}` : "Không giới hạn"}</span><Button variant="secondary" disabled={pending === `qr-${link.id}`} onClick={() => { void showQr(link); }}>Mã QR</Button>{(isManager || link.uploader.id === user.id) && <Button variant="danger" disabled={pending === `unlink-${link.id}`} onClick={() => { void removeLink(link); }}>Gỡ khỏi nhóm</Button>}</div></article>)}
-          {!currentLinksError && currentLinks.length === 0 && <div className="ws-empty"><h3>{linksLoading ? "Đang tải links…" : "Chưa có link nào được chia sẻ"}</h3>{!linksLoading && <p>Chọn một link hiện có bên dưới để chia sẻ vào nhóm.</p>}</div>}
-          <form className="ws-share-team-link" onSubmit={shareLink}><label>Link của bạn<select value={shareLinkId} onChange={event => setShareLinkId(event.target.value)}><option value="">Chọn link cần chia sẻ</option>{availableFiles.map(file => <option key={file.id} value={file.id}>{file.name}</option>)}</select></label><label>ID link khác (dành cho quản trị viên)<input type="number" min={1} value={shareLinkId} onChange={event => setShareLinkId(event.target.value)} placeholder="ID link" /></label><label>Hạn sử dụng (không bắt buộc)<input type="datetime-local" value={shareExpiry} onChange={event => setShareExpiry(event.target.value)} /></label><Button type="submit" disabled={!shareLinkId || linksLoading || pending === "share"}>{pending === "share" ? "Đang chia sẻ…" : "Chia sẻ vào nhóm"}</Button></form>
+          {currentLinks.map(link => <article className="ws-team-link" key={link.id}><div className="ws-team-file-info"><span className="ws-file-type">{link.file.mime_type.split("/").pop()?.toUpperCase() || "FILE"}</span><div><strong>{link.file.original_name}</strong><small>{formatSize(Number(link.file.size_bytes))} · {link.uploader.display_name} · {link.download_count} downloads</small><a href={link.full_url} target="_blank" rel="noreferrer">{link.full_url}</a></div></div><div className="ws-team-link-actions"><span className={`ws-badge ${link.expires_at ? "ws-amber" : "ws-green"}`}>{link.expires_at ? `Expires ${new Intl.DateTimeFormat("en-US", { dateStyle: "short", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(link.expires_at))}` : "No expiration"}</span><Button variant="secondary" disabled={pending === `qr-${link.id}`} onClick={() => { void showQr(link); }}>QR code</Button>{(isManager || link.uploader.id === user.id) && <Button variant="danger" disabled={pending === `unlink-${link.id}`} onClick={() => { void removeLink(link); }}>Remove from team</Button>}</div></article>)}
+          {!currentLinksError && currentLinks.length === 0 && <div className="ws-empty"><h3>{linksLoading ? "Loading links…" : "No links shared yet"}</h3>{!linksLoading && <p>Select an existing link below to share it with the team.</p>}</div>}
+          <form className="ws-share-team-link" onSubmit={shareLink}><label>Your link<select value={shareLinkId} onChange={event => setShareLinkId(event.target.value)}><option value="">Select a link to share</option>{availableFiles.map(file => <option key={file.id} value={file.id}>{file.name}</option>)}</select></label><label>Other link ID (admins only)<input type="number" min={1} value={shareLinkId} onChange={event => setShareLinkId(event.target.value)} placeholder="Link ID" /></label><label>Expiration (optional)<input type="datetime-local" value={shareExpiry} onChange={event => setShareExpiry(event.target.value)} /></label><Button type="submit" disabled={!shareLinkId || linksLoading || pending === "share"}>{pending === "share" ? "Sharing…" : "Share with team"}</Button></form>
         </Panel>
-        {activeQr && <Panel className="ws-team-qr"><div><h2>Mã QR tải file</h2><p>Thành viên nhóm có thể quét mã để mở link file.</p><a href={activeQr.share_url} target="_blank" rel="noreferrer">{activeQr.share_url}</a><a href={activeQr.download_url} target="_blank" rel="noreferrer">Mở URL tải trực tiếp</a>{activeQr.expires_at && <small>Hết hạn: {new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(activeQr.expires_at))}</small>}<div className="ws-team-link-actions"><Button variant="secondary" onClick={() => { void copyQrLink(activeQr.share_url); }}>Sao chép link</Button><Button onClick={() => { void downloadQrImage(); }} disabled={pending === "qr-image"}>{pending === "qr-image" ? "Đang tải…" : "Tải ảnh PNG"}</Button><Button variant="ghost" onClick={() => setQr(null)}>Đóng</Button></div></div><img src={activeQr.qr_code} alt={`Mã QR tải ${currentLinks.find(link => link.id === activeQr.link_id)?.file.original_name || "file"}`} width={220} height={220} /></Panel>}
+        {activeQr && <Panel className="ws-team-qr"><div><h2>File download QR code</h2><p>Team members can scan this code to open the file link.</p><a href={activeQr.share_url} target="_blank" rel="noreferrer">{activeQr.share_url}</a><a href={activeQr.download_url} target="_blank" rel="noreferrer">Open direct download URL</a>{activeQr.expires_at && <small>Expires: {new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(new Date(activeQr.expires_at))}</small>}<div className="ws-team-link-actions"><Button variant="secondary" onClick={() => { void copyQrLink(activeQr.share_url); }}>Copy link</Button><Button onClick={() => { void downloadQrImage(); }} disabled={pending === "qr-image"}>{pending === "qr-image" ? "Downloading…" : "Download PNG"}</Button><Button variant="ghost" onClick={() => setQr(null)}>Close</Button></div></div><img src={activeQr.qr_code} alt={`QR code to download ${currentLinks.find(link => link.id === activeQr.link_id)?.file.original_name || "file"}`} width={220} height={220} /></Panel>}
       </>}
-      <Panel className="ws-team-qr-download"><h2>Tải file bằng mã QR</h2><p>Dán nội dung quét được từ QR của link trong nhóm. Có thể nhập mật khẩu nếu link được bảo vệ.</p><form className="ws-share-team-link" onSubmit={downloadByQr}><label>Nội dung hoặc URL mã QR<input required value={qrContent} onChange={event => setQrContent(event.target.value)} placeholder="https://… hoặc 21/files/ten-link" /></label><label>Mật khẩu (nếu có)<input type="password" autoComplete="current-password" value={qrPassword} onChange={event => setQrPassword(event.target.value)} /></label><Button type="submit" disabled={pending === "download-qr"}>{pending === "download-qr" ? "Đang tải file…" : "Tải file"}</Button></form></Panel>
+      <Panel className="ws-team-qr-download"><h2>Download a file using a QR code</h2><p>Paste the scanned content from a team link&apos;s QR code. Enter a password if the link is protected.</p><form className="ws-share-team-link" onSubmit={downloadByQr}><label>QR code content or URL<input required value={qrContent} onChange={event => setQrContent(event.target.value)} placeholder="https://… or 21/files/link-name" /></label><label>Password (if required)<input type="password" autoComplete="current-password" value={qrPassword} onChange={event => setQrPassword(event.target.value)} /></label><Button type="submit" disabled={pending === "download-qr"}>{pending === "download-qr" ? "Downloading…" : "Download file"}</Button></form></Panel>
     </>}
   </div></WorkspaceShell>;
 }
