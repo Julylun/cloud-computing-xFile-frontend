@@ -7,7 +7,13 @@ import QRCode from "qrcode";
 import { useApp, type DemoFile } from "@/components/app-provider";
 import { Badge, Button, Field, Panel, WorkspaceShell } from "@/components/ui";
 import { apiRequest, downloadSharedFile, type BackendLink, toDemoFile } from "@/lib/api";
-import { MAX_ACCOUNT_UPLOAD_SIZE_MB, MAX_GUEST_UPLOAD_SIZE_MB } from "@/lib/upload-limits";
+import { buildShareUrl, decodePathSegments, encodePathSegments } from "@/lib/share-url";
+import {
+  MAX_ACCOUNT_UPLOAD_SIZE_MB,
+  MAX_FOLDER_FILES,
+  MAX_FOLDER_UPLOAD_SIZE_MB,
+  MAX_GUEST_UPLOAD_SIZE_MB,
+} from "@/lib/upload-limits";
 import "@/styles/sharing.css";
 
 type AccessMode = "public" | "private" | "email" | "team";
@@ -25,7 +31,19 @@ type ShareSettings = {
   slug: string;
   guest?: boolean;
 };
-type SelectedFile = { name: string; size: string; type: string; sourceUrl?: string; demo?: boolean; rawFile?: File };
+type FolderFileEntry = { file: File; relativePath: string };
+type SelectedFile = {
+  name: string;
+  size: string;
+  type: string;
+  sourceUrl?: string;
+  demo?: boolean;
+  rawFile?: File;
+  uploadType?: "file" | "folder";
+  rawFiles?: FolderFileEntry[];
+  totalBytes?: number;
+  fileCount?: number;
+};
 type SharedTeam = { id: string; name: string; members: { email: string }[] };
 
 const SETTINGS_KEY = "xfile-share-settings-v1";
@@ -127,18 +145,119 @@ function FileCard({ file, node = "5-3", status, progress }: { file: SelectedFile
   </div>;
 }
 
-function useFileSelection(limit: number, sample: SelectedFile) {
+async function readDirectoryEntry(entry: FileSystemEntry, prefix = ""): Promise<FolderFileEntry[]> {
+  if (entry.isFile) {
+    const fileEntry = entry as FileSystemFileEntry;
+    const file = await new Promise<File>((resolve, reject) => {
+      fileEntry.file(resolve, reject);
+    });
+    const relativePath = `${prefix}${entry.name}`.replace(/^\/+/, "");
+    return [{ file, relativePath }];
+  }
+
+  if (entry.isDirectory) {
+    const dirEntry = entry as FileSystemDirectoryEntry;
+    const reader = dirEntry.createReader();
+    const collected: FileSystemEntry[] = [];
+    while (true) {
+      const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => {
+        reader.readEntries(resolve, reject);
+      });
+      if (batch.length === 0) break;
+      collected.push(...batch);
+    }
+
+    const nextPrefix = `${prefix}${entry.name}/`;
+    const nested = await Promise.all(
+      collected.map((child) => readDirectoryEntry(child, nextPrefix)),
+    );
+    return nested.flat();
+  }
+
+  return [];
+}
+
+async function extractDroppedSelection(
+  dataTransfer: DataTransfer,
+): Promise<{ uploadType: "file" | "folder"; entries: FolderFileEntry[]; rootName?: string }> {
+  const items = Array.from(dataTransfer.items ?? []);
+  const webkitEntries = items
+    .map((item) => item.webkitGetAsEntry?.() ?? null)
+    .filter((entry): entry is FileSystemEntry => entry !== null);
+
+  if (webkitEntries.length > 0) {
+    const hasDirectory = webkitEntries.some((entry) => entry.isDirectory);
+    if (hasDirectory) {
+      const allEntries = (await Promise.all(webkitEntries.map((entry) => readDirectoryEntry(entry)))).flat();
+      const firstDir = webkitEntries.find((entry) => entry.isDirectory);
+      const rootName = webkitEntries.length === 1 && firstDir ? firstDir.name : "folder";
+      const normalized = allEntries.map((item) => ({
+        file: item.file,
+        relativePath: item.relativePath.includes("/") ? item.relativePath : `${rootName}/${item.file.name}`,
+      }));
+      return { uploadType: "folder", entries: normalized, rootName };
+    }
+  }
+
+  const droppedFiles = Array.from(dataTransfer.files ?? []);
+  if (droppedFiles.length > 1) {
+    return {
+      uploadType: "folder",
+      entries: droppedFiles.map((file) => {
+        const webkitPath = (file as File & { webkitRelativePath?: string }).webkitRelativePath;
+        return {
+          file,
+          relativePath: webkitPath || `folder/${file.name}`,
+        };
+      }),
+      rootName: "folder",
+    };
+  }
+
+  if (droppedFiles.length === 1) {
+    return {
+      uploadType: "file",
+      entries: [{ file: droppedFiles[0], relativePath: droppedFiles[0].name }],
+    };
+  }
+
+  return { uploadType: "file", entries: [] };
+}
+
+function appendUploadFormData(formData: FormData, selected: SelectedFile) {
+  if (selected.uploadType === "folder" && selected.rawFiles?.length) {
+    formData.append("upload_type", "folder");
+    formData.append(
+      "relative_paths",
+      JSON.stringify(selected.rawFiles.map((item) => item.relativePath)),
+    );
+    for (const item of selected.rawFiles) {
+      formData.append("file", item.file);
+    }
+  } else if (selected.rawFile) {
+    formData.append("upload_type", "file");
+    formData.append("file", selected.rawFile);
+  }
+}
+
+function useFileSelection(limit: number, sample: SelectedFile, allowFolder = true) {
   const { toast } = useApp();
   const [file, setFile] = useState<SelectedFile>(sample);
   const [progress, setProgress] = useState(100);
   const progressTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
   useEffect(() => () => { if (progressTimer.current) clearInterval(progressTimer.current); }, []);
-  function selectFile(selected?: File) {
-    if (!selected) return;
-    if (selected.size > limit * 1024 * 1024) { toast(`File exceeds the ${limit} MB limit. Choose a smaller file.`); return; }
+  useEffect(() => {
+    const folderInput = folderInputRef.current;
+    if (!folderInput) return;
+    folderInput.setAttribute("webkitdirectory", "");
+    folderInput.setAttribute("directory", "");
+    folderInput.setAttribute("mozdirectory", "");
+  }, []);
+
+  function startProgress() {
     if (progressTimer.current) clearInterval(progressTimer.current);
-    setFile({ name: selected.name, size: formatSize(selected.size), type: selected.name.split(".").pop()?.toUpperCase() || "FILE", rawFile: selected });
     setProgress(0);
     let next = 0;
     progressTimer.current = setInterval(() => {
@@ -147,8 +266,92 @@ function useFileSelection(limit: number, sample: SelectedFile) {
       if (next >= 100 && progressTimer.current) { clearInterval(progressTimer.current); progressTimer.current = null; }
     }, 140);
   }
+
+  function selectFile(selected?: File) {
+    if (!selected) return;
+    if (selected.size > limit * 1024 * 1024) { toast(`File exceeds the ${limit} MB limit. Choose a smaller file.`); return; }
+    setFile({
+      name: selected.name,
+      size: formatSize(selected.size),
+      type: selected.name.split(".").pop()?.toUpperCase() || "FILE",
+      rawFile: selected,
+      uploadType: "file",
+      totalBytes: selected.size,
+      fileCount: 1,
+    });
+    startProgress();
+  }
+
+  function selectFolder(entries: FolderFileEntry[], fallbackFolderName = "folder") {
+    if (!allowFolder) {
+      toast("Sign in to upload an entire folder. Guests can upload a single file up to 50 MB.");
+      return;
+    }
+    if (entries.length === 0) {
+      toast("The selected folder contains no files.");
+      return;
+    }
+    if (entries.length > MAX_FOLDER_FILES) {
+      toast(`Folder exceeds the ${MAX_FOLDER_FILES.toLocaleString("en-US")} files limit.`);
+      return;
+    }
+    const totalBytes = entries.reduce((sum, item) => sum + item.file.size, 0);
+    if (totalBytes > MAX_FOLDER_UPLOAD_SIZE_MB * 1024 * 1024) {
+      toast(`Folder exceeds the ${MAX_FOLDER_UPLOAD_SIZE_MB} MB limit. Choose a smaller folder.`);
+      return;
+    }
+    const firstPath = entries[0]?.relativePath || "";
+    const rootName = firstPath.includes("/") ? firstPath.split("/")[0] || fallbackFolderName : fallbackFolderName;
+    const normalizedEntries = entries.map((item) => ({
+      file: item.file,
+      relativePath: item.relativePath.includes("/") ? item.relativePath : `${rootName}/${item.file.name}`,
+    }));
+    setFile({
+      name: `${rootName} (${normalizedEntries.length} ${normalizedEntries.length === 1 ? "file" : "files"})`,
+      size: formatSize(totalBytes),
+      type: "FOLDER",
+      uploadType: "folder",
+      rawFiles: normalizedEntries,
+      totalBytes,
+      fileCount: normalizedEntries.length,
+    });
+    startProgress();
+  }
+
+  function selectFolderFromInput(fileList: FileList | null) {
+    if (!fileList || fileList.length === 0) return;
+    const files = Array.from(fileList);
+    const entries: FolderFileEntry[] = files.map((item) => {
+      const webkitPath = (item as File & { webkitRelativePath?: string }).webkitRelativePath;
+      return {
+        file: item,
+        relativePath: webkitPath && webkitPath.trim() ? webkitPath.replace(/^\/+/, "") : `folder/${item.name}`,
+      };
+    });
+    selectFolder(entries);
+  }
+
+  async function handleDrop(dataTransfer: DataTransfer) {
+    try {
+      const dropped = await extractDroppedSelection(dataTransfer);
+      if (dropped.entries.length === 0) {
+        toast("The dropped folder contains no files.");
+        return;
+      }
+      if (dropped.uploadType === "folder") {
+        selectFolder(dropped.entries, dropped.rootName);
+      } else {
+        selectFile(dropped.entries[0]?.file);
+      }
+    } catch {
+      toast("Unable to read the dropped folder. Use the Choose folder button instead.");
+    }
+  }
+
+  const hasSelection = file.uploadType === "folder" ? Boolean(file.rawFiles?.length) : Boolean(file.rawFile);
   const input = <input ref={inputRef} type="file" className="sharing-hidden-input" aria-label="Choose a file from your device" onChange={event => { selectFile(event.target.files?.[0]); event.target.value = ""; }} />;
-  return { file, setFile, progress, selectFile, inputRef, input };
+  const folderInput = <input ref={folderInputRef} type="file" multiple className="sharing-hidden-input" aria-label="Choose a folder from your device" onChange={event => { selectFolderFromInput(event.target.files); event.target.value = ""; }} />;
+  return { file, setFile, progress, hasSelection, selectFile, selectFolder, handleDrop, inputRef, folderInputRef, input, folderInput };
 }
 
 export function UploadScreen() {
@@ -159,7 +362,7 @@ export function UploadScreen() {
   const [pending, setPending] = useState(false);
   const [dragging, setDragging] = useState(false);
   const uploadLimitMb = user ? MAX_ACCOUNT_UPLOAD_SIZE_MB : MAX_GUEST_UPLOAD_SIZE_MB;
-  const selection = useFileSelection(uploadLimitMb, guestExample);
+  const selection = useFileSelection(uploadLimitMb, guestExample, Boolean(user));
 
   async function createLink() {
     setError("");
@@ -167,17 +370,20 @@ export function UploadScreen() {
       setError("The backend currently accepts file uploads only. Creating a link from a URL is not supported.");
       return;
     }
-    if (!selection.file.rawFile) {
-      setError("Choose a file from your device before creating a link.");
+    if (!selection.hasSelection) {
+      setError(user ? "Choose a file or folder from your device before creating a link." : "Choose a file from your device before creating a link.");
+      return;
+    }
+    if (!user && selection.file.uploadType === "folder") {
+      setError("Sign in to upload a folder. Guest uploads support a single file up to 50 MB.");
       return;
     }
     if (selection.progress < 100) return;
     setPending(true);
     try {
       const formData = new FormData();
-      formData.append("file", selection.file.rawFile);
       if (user) {
-        formData.append("upload_type", "file");
+        appendUploadFormData(formData, selection.file);
         const uploaded = await apiRequest<{ id: number }>("/files", { method: "POST", body: formData });
         const link = await apiRequest<BackendLink>("/links", {
           method: "POST",
@@ -190,9 +396,10 @@ export function UploadScreen() {
         });
         const created = toDemoFile(link);
         addFile(created);
-        toast("File uploaded and link created.");
+        toast(selection.file.uploadType === "folder" ? "Folder compressed and link created." : "File uploaded and link created.");
         router.push(`/share?file=${encodeURIComponent(created.id)}`);
       } else {
+        formData.append("file", selection.file.rawFile!);
         const result = await apiRequest<{
           slug: string;
           share_path: string;
@@ -236,10 +443,10 @@ export function UploadScreen() {
           <Button role="tab" aria-selected={source === "link"} variant={source === "link" ? "primary" : "secondary"} onClick={() => { setSource("link"); setError(""); }}><SharingAsset node="5-3" name="IconLink" />Enter a URL</Button>
         </div>
         {source === "file" ? <>
-          <div className={`sharing-dropzone${dragging ? " is-dragging" : ""}`} onDragOver={event => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={event => { event.preventDefault(); setDragging(false); selection.selectFile(event.dataTransfer.files[0]); }}>
-            <SharingAsset node="5-3" name="IconUpload1" /><h2>Drag and drop a file here</h2><p>or choose from your device · up to {uploadLimitMb} MB</p><Button variant="secondary" onClick={() => selection.inputRef.current?.click()}>Choose file</Button>
+          <div className={`sharing-dropzone${dragging ? " is-dragging" : ""}`} onDragOver={event => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={event => { event.preventDefault(); setDragging(false); void selection.handleDrop(event.dataTransfer); }}>
+            <SharingAsset node="5-3" name="IconUpload1" /><h2>{user ? "Drag and drop a file or folder here" : "Drag and drop a file here"}</h2><p>{user ? `or choose from your device · up to ${uploadLimitMb} MB / file or ${MAX_FOLDER_UPLOAD_SIZE_MB} MB / folder` : `or choose from your device · up to ${uploadLimitMb} MB`}</p><div className="sharing-dropzone-actions"><Button variant="secondary" onClick={() => selection.inputRef.current?.click()}>Choose file</Button>{user && <Button variant="secondary" onClick={() => selection.folderInputRef.current?.click()}>Choose folder</Button>}</div>
           </div>
-          {selection.input}<FileCard file={selection.file} progress={selection.progress} status={selection.progress < 100 ? `Preparing preview · ${selection.progress}%` : `${selection.file.demo ? "Choose a file from your device" : "Selected from your device"} · ${uploadLimitMb} MB maximum`} />
+          {selection.input}{selection.folderInput}<FileCard file={selection.file} progress={selection.progress} status={selection.progress < 100 ? `Preparing preview · ${selection.progress}%` : selection.file.uploadType === "folder" ? `Folder selected · Will be zipped on upload · ${MAX_FOLDER_UPLOAD_SIZE_MB} MB maximum` : `${selection.file.demo ? "Choose a file from your device" : "Selected from your device"} · ${uploadLimitMb} MB maximum`} />
         </> : <div className="sharing-link-intro"><SharingAsset node="5-3" name="IconLink" /><h2>Share any link</h2><p>Paste a link to a document, folder, or website you want to share.</p></div>}
         {source === "link" && <p className="sharing-small-text">The backend currently supports file uploads only. Creating a link from a URL is not available.</p>}
         {error && <p role="alert" id="sharing-url-error" className="sharing-error">{error}</p>}
@@ -266,10 +473,11 @@ export function CreateScreen() {
   const [teamsUserId, setTeamsUserId] = useState<number | null>(null);
   const [teamsError, setTeamsError] = useState("");
   const uploadLimitMb = user ? MAX_ACCOUNT_UPLOAD_SIZE_MB : MAX_GUEST_UPLOAD_SIZE_MB;
-  const selection = useFileSelection(uploadLimitMb, registeredExample);
+  const selection = useFileSelection(uploadLimitMb, registeredExample, true);
   const setSelectedFile = selection.setFile;
   const [settings, setSettings] = useState<ShareSettings>(defaultSettings);
   const [showPassword, setShowPassword] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const lastEditing = useRef("");
@@ -315,7 +523,7 @@ export function CreateScreen() {
       return;
     }
     if (selection.progress < 100) return;
-    if (!selection.file.rawFile) { setError("Choose a file from your device before creating a link."); return; }
+    if (!selection.hasSelection) { setError("Choose a file or folder from your device before creating a link."); return; }
     if (settings.mode === "team" && !selectedGroup) { setError("Select an existing team or create one from Team Management."); return; }
     if (settings.mode === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(settings.email)) { setError("Enter a valid recipient email address."); return; }
     if (settings.passwordEnabled && settings.password.length < 6) { setError("Password must be at least 6 characters."); return; }
@@ -328,8 +536,7 @@ export function CreateScreen() {
     setPending(true);
     try {
       const uploadData = new FormData();
-      uploadData.append("file", selection.file.rawFile);
-      uploadData.append("upload_type", "file");
+      appendUploadFormData(uploadData, selection.file);
       const uploaded = await apiRequest<{ id: number }>("/files", { method: "POST", body: uploadData });
       const body: {
         file_id: number;
@@ -366,13 +573,21 @@ export function CreateScreen() {
   }
   const recipientLabel = settings.mode === "team" ? selectedGroup?.name || "Team unavailable" : settings.mode === "email" ? settings.email || "No email entered" : settings.mode === "private" ? "Only you" : "Anyone with the link";
 
-  const selectedFileBytes = selection.file.rawFile?.size;
-  return <WorkspaceShell active="create" uploadFileSize={selectedFileBytes === undefined ? undefined : { bytes: selectedFileBytes, label: selection.file.size }}><div className="sharing-create-page">
-    <header className="sharing-create-heading"><div><h1>{editingId ? "Edit share link" : "Create a share link"}</h1><p>Choose a file, set access permissions, and share it your way.</p></div><Button onClick={resetForm}><SharingAsset node="5-11" name="IconPlus1" />Create new link</Button></header>
+  const selectedFileBytes = selection.file.totalBytes ?? selection.file.rawFile?.size;
+  const isFolderSelection = selection.file.uploadType === "folder";
+  return <WorkspaceShell active="create" uploadFileSize={selectedFileBytes === undefined ? undefined : { bytes: selectedFileBytes, label: selection.file.size, limitMb: isFolderSelection ? MAX_FOLDER_UPLOAD_SIZE_MB : uploadLimitMb, unitLabel: isFolderSelection ? "folder" : "file" }}><div className="sharing-create-page">
+    <header className="sharing-create-heading"><div><h1>{editingId ? "Edit share link" : "Create a share link"}</h1><p>Choose a file or folder, set access permissions, and share it your way.</p></div><Button onClick={resetForm}><SharingAsset node="5-11" name="IconPlus1" />Create new link</Button></header>
     <div className="sharing-create-grid">
       <Panel className="sharing-security-panel">
-        <FileCard file={selection.file} node="5-11" progress={selection.progress} status={selection.progress < 100 ? `Preparing · ${selection.progress}%` : `${selection.file.demo ? "Choose a file from your device" : "Selected from your device"} · ${uploadLimitMb} MB maximum`} />
-        <div className="sharing-upload-options"><button onClick={() => selection.inputRef.current?.click()}>↑ Replace file</button><span>Up to {uploadLimitMb} MB per file</span>{selection.input}</div>
+        <div
+          className={`sharing-create-dropzone${dragging ? " is-dragging" : ""}`}
+          onDragOver={event => { event.preventDefault(); setDragging(true); }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={event => { event.preventDefault(); setDragging(false); void selection.handleDrop(event.dataTransfer); }}
+        >
+          <FileCard file={selection.file} node="5-11" progress={selection.progress} status={selection.progress < 100 ? `Preparing · ${selection.progress}%` : isFolderSelection ? `Folder selected · Will be zipped on upload · ${MAX_FOLDER_UPLOAD_SIZE_MB} MB maximum` : `${selection.file.demo ? "Choose a file or folder from your device" : "Selected from your device"} · ${uploadLimitMb} MB maximum`} />
+        </div>
+        <div className="sharing-upload-options"><button type="button" onClick={() => selection.inputRef.current?.click()}>↑ Choose file</button><button type="button" onClick={() => selection.folderInputRef.current?.click()}>↑ Choose folder</button><span>Up to {uploadLimitMb} MB / file · {MAX_FOLDER_UPLOAD_SIZE_MB} MB / folder</span>{selection.input}{selection.folderInput}</div>
         <h2>Who can access it?</h2><div className="sharing-access-modes" aria-label="Access permissions">
           {([{ mode: "public", label: "Public", icon: "IconGlobe" }, { mode: "private", label: "Private", icon: "IconLock" }, { mode: "email", label: "Email", icon: "IconMail" }, { mode: "team", label: "Team", icon: "IconTeam1" }] as const).map(item => <Button key={item.mode} variant={settings.mode === item.mode ? "primary" : "secondary"} aria-pressed={settings.mode === item.mode} onClick={() => change("mode", item.mode)}><SharingAsset node="5-11" name={item.icon} />{item.label}</Button>)}
         </div>
@@ -418,7 +633,7 @@ export function ShareScreen({ team: isTeamScreen = false }: { team?: boolean }) 
     if (shareGroupUnavailable) return;
     let alive = true;
     const shareLink = file?.sharePath
-      ? `${window.location.origin}/g/${encodeURIComponent(id)}?path=${encodeURIComponent(file.sharePath)}`
+      ? buildShareUrl(id, file.sharePath, window.location.origin)
       : `${window.location.origin}/g/${encodeURIComponent(id)}${team ? `?team=${encodeURIComponent(teamId)}` : ""}`;
     QRCode.toDataURL(shareLink, { width: 196, margin: 2, color: { dark: "#111827", light: "#ffffff" }, errorCorrectionLevel: "M" })
       .then(dataUrl => {
@@ -456,7 +671,7 @@ export function ShareScreen({ team: isTeamScreen = false }: { team?: boolean }) 
     <SuccessIcon node={node} /><h1>Your link is ready!</h1><p className="sharing-success-description">{team ? "Invite teammates with the link or QR code." : "Share your file with a link or QR code."}</p>
     <FileCard file={team ? { name: teamName, size: `${group?.members.length || 0} members`, type: "TEAM" } : selected} node={node} status={status} />
     <div className="sharing-qr-box">{qr?.link === link ? <img className="sharing-dynamic-qr" src={qr.dataUrl} alt="QR code for the share link" width={196} height={196} /> : qrError ? <p role="alert">{qrError}</p> : <p>Generating QR code…</p>}</div>
-    <div className="sharing-link-box"><SharingAsset node={node} name="IconLink" /><a href={link || "#"} target="_blank" rel="noreferrer">{link || `/g/${id}`}</a><button onClick={copyLink} aria-label="Copy share link" disabled={!link}><SharingAsset node={node} name="IconCopy" /></button></div>
+    <div className="sharing-link-box"><SharingAsset node={node} name="IconLink" /><a href={link || "#"} target="_blank" rel="noreferrer">{link || buildShareUrl(id, file?.sharePath, "")}</a><button onClick={copyLink} aria-label="Copy share link" disabled={!link}><SharingAsset node={node} name="IconCopy" /></button></div>
     <p className="sharing-expiry">{team ? "Team workspace" : guest ? "No account required · Up to 50 MB · Expires after 24 hours" : `${file?.expiresAt ? `Expires ${dateLabel(file.expiresAt)}` : "No expiration"}${file?.maxAccessCount ? ` · Up to ${file.maxAccessCount} downloads` : ""}`}</p>
     <div className="sharing-success-buttons"><Button onClick={copyLink} disabled={!link}><SharingAsset node={node} name="IconCopy1" />{copied ? "Copied" : "Copy link"}</Button><Button variant="secondary" onClick={shareLink} disabled={!link}><SharingAsset node={node} name="IconArrow" />Share</Button></div>
     <Button variant="ghost" className="sharing-full-button" href={team ? "/teams" : guest ? "/upload" : "/dashboard"}>{team ? "Back to Team Management" : guest ? "Create another link" : "Back to Dashboard"}</Button>
@@ -464,8 +679,8 @@ export function ShareScreen({ team: isTeamScreen = false }: { team?: boolean }) 
 }
 
 function isBackendSharePath(path: string) {
-  const normalized = path.replace(/^\/+/, "");
-  return /^\d+\/files\/[a-zA-Z0-9_-]+$/.test(normalized) || /^guess\/files\/[0-9a-f-]+$/i.test(normalized);
+  const normalized = decodePathSegments(path);
+  return /^\d+\/files\/[^/]+$/.test(normalized) || /^(?:guess|guest)\/files\/[^/]+$/i.test(normalized);
 }
 
 function BackendRecipientScreen({ path, id }: { path: string; id: string }) {
@@ -475,22 +690,23 @@ function BackendRecipientScreen({ path, id }: { path: string; id: string }) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const validPath = isBackendSharePath(path);
+  const encodedApiPath = `/${encodePathSegments(path)}`;
   useEffect(() => {
     let active = true;
     if (!validPath) return () => { active = false; };
-    apiRequest<BackendLink>(`/${path.replace(/^\/+/, "")}`).then(result => {
+    apiRequest<BackendLink>(encodedApiPath).then(result => {
       if (active) setLink(result);
     }).catch(requestError => {
       if (active) setError(requestError instanceof Error ? requestError.message : "Unable to load link details.");
     });
     return () => { active = false; };
-  }, [path, validPath]);
+  }, [encodedApiPath, validPath]);
 
   async function download() {
     setError("");
     setPending(true);
     try {
-      const blob = await downloadSharedFile(`/${path.replace(/^\/+/, "")}`, password || undefined);
+      const blob = await downloadSharedFile(encodedApiPath, password || undefined);
       const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = objectUrl;
@@ -507,7 +723,7 @@ function BackendRecipientScreen({ path, id }: { path: string; id: string }) {
   }
 
   const shareFile = link ? toDemoFile(link) : null;
-  const loginRequired = !!link && (link.access_mode === "private" || !!link.allowed_emails?.length) && !user;
+  const loginRequired = !!link && (link.access_mode === "private" || !!link.allowed_emails?.length || !!link.teams?.length) && !user;
   const visibleError = validPath ? error : "Invalid share link.";
 
   return <main className="sharing-success-stage"><Panel className="sharing-success-panel sharing-recipient-panel">
@@ -516,7 +732,7 @@ function BackendRecipientScreen({ path, id }: { path: string; id: string }) {
     <p className="sharing-success-description">{visibleError || (link ? "The server verifies file details and access permissions." : "Loading sharing details…")}</p>
     {shareFile && <FileCard file={shareFile} node="5-12" status={link?.access_mode === "private" ? "Private" : link?.access_mode === "password" ? "Password protected" : "Shared with xFile"} />}
     {link && !loginRequired && link.access_mode === "password" && <Field label="Access password" type="password" value={password} onChange={event => setPassword(event.target.value)} autoComplete="current-password" />}
-    {loginRequired && <Button href={`/login?next=${encodeURIComponent(`/g/${id}?path=${encodeURIComponent(path)}`)}`} className="sharing-full-button">Sign in to access</Button>}
+    {loginRequired && <Button href={`/login?next=${encodeURIComponent(buildShareUrl(id, path, ""))}`} className="sharing-full-button">Sign in to access</Button>}
     {link && !loginRequired && <Button onClick={download} disabled={pending} className="sharing-full-button">{pending ? "Downloading…" : "Download file"}</Button>}
     {visibleError && <p className="sharing-error" role="alert">{visibleError}</p>}
     {link && <p className="sharing-expiry">{link.expires_at ? `Expires ${dateLabel(link.expires_at)}` : "No expiration"}{link.max_access_count ? ` · Up to ${link.max_access_count} downloads` : ""}</p>}
@@ -524,9 +740,9 @@ function BackendRecipientScreen({ path, id }: { path: string; id: string }) {
   </Panel></main>;
 }
 
-export function RecipientScreen({ id }: { id: string }) {
+export function RecipientScreen({ id, initialPath }: { id: string; initialPath?: string }) {
   const params = useSearchParams();
-  const path = params.get("path");
+  const path = params.get("path") || initialPath;
   if (path) return <BackendRecipientScreen path={path} id={id} />;
   return <DemoRecipientScreen id={id} />;
 }
