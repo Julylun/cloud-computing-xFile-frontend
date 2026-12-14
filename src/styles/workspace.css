@@ -120,6 +120,11 @@
 .ws-invite { display: grid; grid-template-columns: minmax(0,446fr) minmax(0,234fr); gap: 12px; align-items: end; }
 .ws-invite label { display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--muted); }
 .ws-invite button { grid-column: 1 / -1; }
+.ws-pending-invites { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; }
+.ws-pending-invite-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border: 1px dashed var(--border); border-radius: 10px; background: var(--glass); }
+.ws-pending-invite-row > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ws-pending-invite-row strong { font-size: 13px; font-weight: 500; }
+.ws-pending-invite-row small { font-size: 12px; color: var(--subtle); overflow: hidden; text-overflow: ellipsis; }
 .ws-subtle { color: var(--subtle); }
 .ws-members-panel > small { font-size: 12px; }
 .ws-team-storage { padding: 24px; display: flex; flex-direction: column; gap: 20px; }
@@ -187,8 +192,11 @@
 .ws-notification h2 { font-size: 18px; }
 .ws-notification p { font-size: 14px; color: var(--muted); line-height: 1.45; margin-top: 8px; }
 .ws-notification small { font-size: 12px; color: var(--subtle); margin-top: 8px; display: block; }
-.ws-notification > :last-child { width: 204px; flex-shrink: 0; }
+.ws-notification > :last-child { flex-shrink: 0; }
+.ws-notification-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; max-width: 280px; }
+.ws-unread h2 { font-weight: 700; }
 .ws-read h2 { font-weight: 600; }
+.ws-read { opacity: .82; }
 .ws-empty { text-align: center; padding: 44px 24px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
 .ws-empty p { color: var(--muted); }
 .ws-dialog { padding: 0; border: 0; background: transparent; color: var(--text); width: min(620px,calc(100vw - 32px)); overflow: visible; }

@@ -1,3 +1,5 @@
+import { encodePathSegments } from "@/lib/share-url";
+
 export type UserProfile = {
   id: number;
   email: string;
@@ -16,9 +18,11 @@ export type BackendLink = {
   expires_at: string | null;
   max_access_count: number | null;
   share_path: string;
+  share_url?: string;
   access_count: number;
   download_count: number;
   view_count: number;
+  teams?: { id: number; name: string }[];
   allowed_emails?: string[];
   file: {
     id: number;
@@ -50,6 +54,44 @@ export type LinkAnalytics = {
   recent_activity: { event_type: "view" | "download"; occurred_at: string }[];
 };
 
+export type NotificationType =
+  | "welcome"
+  | "team_invite"
+  | "team_joined"
+  | "file_shared"
+  | "team_file_shared"
+  | "link_expiring";
+
+export type NotificationInvitation = {
+  id: number;
+  team_id: number;
+  team_name: string;
+  role: "owner" | "admin" | "member";
+  status: "pending" | "accepted" | "declined";
+  inviter_name: string;
+  inviter_email: string;
+};
+
+export type BackendNotification = {
+  id: number;
+  type: NotificationType;
+  title: string;
+  message: string;
+  is_read: boolean;
+  read_at: string | null;
+  action_url: string | null;
+  team_id: number | null;
+  link_id: number | null;
+  invitation_id: number | null;
+  invitation?: NotificationInvitation | null;
+  created_at: string;
+};
+
+export type NotificationListResponse = {
+  notifications: BackendNotification[];
+  unread_count: number;
+};
+
 type ApiErrorResponse = {
   message?: string | string[];
   error?: string;
@@ -74,6 +116,7 @@ export async function apiRequest<T>(
     const token = localStorage.getItem("xfile-access-token");
     if (token) headers.set("Authorization", `Bearer ${token}`);
     headers.set("x-analytics-visitor-id", getAnalyticsVisitorId());
+    headers.set("x-frontend-origin", window.location.origin);
   }
 
   let response: Response;
@@ -112,6 +155,7 @@ export async function apiRequestFile(
     const token = localStorage.getItem("xfile-access-token");
     if (token) headers.set("Authorization", `Bearer ${token}`);
     headers.set("x-analytics-visitor-id", getAnalyticsVisitorId());
+    headers.set("x-frontend-origin", window.location.origin);
   }
 
   let response: Response;
@@ -154,12 +198,14 @@ export async function downloadSharedFile(path: string, password?: string) {
     const token = localStorage.getItem("xfile-access-token");
     if (token) headers.set("Authorization", `Bearer ${token}`);
     headers.set("x-analytics-visitor-id", getAnalyticsVisitorId());
+    headers.set("x-frontend-origin", window.location.origin);
   }
   if (password) headers.set("x-link-password", password);
 
   let response: Response;
   try {
-    response = await fetch(`/api/backend${path}/download`, { headers });
+    const encodedPath = `/${encodePathSegments(path)}`;
+    response = await fetch(`/api/backend${encodedPath}/download`, { headers });
   } catch {
     throw new ApiError("Unable to connect to the server. Check that the backend is running.", 0);
   }

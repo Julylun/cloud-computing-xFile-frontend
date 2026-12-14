@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useApp } from "@/components/app-provider";
 import { Button, Panel, WorkspaceShell } from "@/components/ui";
 import { apiRequest, apiRequestFile } from "@/lib/api";
+import { buildEncodedDownloadUrl, buildTeamShareUrl } from "@/lib/share-url";
 import "@/styles/workspace.css";
 
 type TeamRole = "owner" | "admin" | "member";
@@ -14,11 +15,20 @@ type TeamMember = {
   role: TeamRole;
   joined_at: string;
 };
+type TeamPendingInvitation = {
+  id: number;
+  user_id: number;
+  email: string;
+  display_name: string;
+  role: TeamRole;
+  created_at: string;
+};
 type Team = {
   id: number;
   name: string;
   owner_id: number;
   members: TeamMember[];
+  pending_invitations?: TeamPendingInvitation[];
   created_at: string;
 };
 type TeamLink = {
@@ -171,7 +181,7 @@ export function TeamsScreen() {
       });
       applyTeam(updated);
       setEmail("");
-      toast("Member added to the team.");
+      toast("Invitation sent! They will join after accepting in Notifications.");
     } catch (requestError) {
       setError(errorMessage(requestError, "Unable to add the member."));
     } finally {
@@ -383,7 +393,7 @@ export function TeamsScreen() {
       {showCreate && <Panel className="ws-team-form-panel"><form onSubmit={createTeam}><label>Team name<input required maxLength={255} value={newName} onChange={event => setNewName(event.target.value)} placeholder="e.g. Project team" /></label><Button type="submit" disabled={pending === "create"}>{pending === "create" ? "Creating…" : "Create team"}</Button></form></Panel>}
       {!team ? <Panel className="ws-empty"><h2>{teamsLoading ? "Loading teams…" : userTeams.length ? "Select a team" : "No teams yet"}</h2><p>{userTeams.length ? "Select a team above to view its members and links." : "Create your first team to start sharing with others."}</p>{!userTeams.length && <Button onClick={() => setShowCreate(true)}>Create team</Button>}</Panel> : <>
         <div className="ws-team-columns">
-          <Panel className="ws-members-panel"><div className="ws-panel-heading"><h2>Members</h2>{isManager && <Button onClick={() => inviteRef.current?.focus()}>Add member</Button>}</div>
+          <Panel className="ws-members-panel"><div className="ws-panel-heading"><h2>Members</h2>{isManager && <Button onClick={() => inviteRef.current?.focus()}>Invite member</Button>}</div>
             <div className="ws-members">{team.members.map(member => <div className="ws-member" key={member.user_id}><span className="ws-badge ws-cyan ws-initials">{member.display_name.split(" ").map(part => part[0]).slice(0, 2).join("").toUpperCase()}</span><div className="ws-member-info"><strong>{member.display_name || member.email}</strong><small>{member.email}</small></div>
               {member.role === "owner" ? <span className="ws-owner">Owner</span> : <>
                 {isOwner ? <select aria-label={`${member.display_name}'s role`} value={member.role} disabled={pending === `role-${member.user_id}`} onChange={event => { void changeRole(member, event.target.value as "admin" | "member"); }}><option value="admin">Administrator</option><option value="member">Member</option></select> : <span className="ws-owner">{member.role === "admin" ? "Administrator" : "Member"}</span>}
@@ -391,7 +401,18 @@ export function TeamsScreen() {
                 {(isOwner || member.user_id === user.id || currentMember?.role === "admin" && member.role === "member") && <button className="ws-remove" disabled={pending === `remove-${member.user_id}`} onClick={() => { void removeMember(member); }}>{member.user_id === user.id ? "Leave team" : "Remove"}</button>}
               </>}
             </div>)}</div>
-            {isManager && <form className="ws-invite" onSubmit={inviteMember}><label>Member email<input ref={inviteRef} required type="email" placeholder="name@example.com" value={email} onChange={event => setEmail(event.target.value)} /></label><label>Role<select value={inviteRole} onChange={event => setInviteRole(event.target.value as "member" | "admin")}><option value="member">Member</option>{isOwner && <option value="admin">Administrator</option>}</select></label><Button type="submit" disabled={pending === "invite"}>{pending === "invite" ? "Adding…" : "Add member"}</Button></form>}
+            {team.pending_invitations && team.pending_invitations.length > 0 && (
+              <div className="ws-pending-invites">
+                <small className="ws-subtle">Pending invitations ({team.pending_invitations.length})</small>
+                {team.pending_invitations.map(invite => (
+                  <div className="ws-pending-invite-row" key={invite.id}>
+                    <div><strong>{invite.display_name || invite.email}</strong><small>{invite.email}</small></div>
+                    <span className="ws-badge ws-amber">Pending · {invite.role === "admin" ? "Administrator" : "Member"}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {isManager && <form className="ws-invite" onSubmit={inviteMember}><label>Member email<input ref={inviteRef} required type="email" placeholder="name@example.com" value={email} onChange={event => setEmail(event.target.value)} /></label><label>Role<select value={inviteRole} onChange={event => setInviteRole(event.target.value as "member" | "admin")}><option value="member">Member</option>{isOwner && <option value="admin">Administrator</option>}</select></label><Button type="submit" disabled={pending === "invite"}>{pending === "invite" ? "Sending invite…" : "Send invitation"}</Button></form>}
             {!isManager && <small className="ws-subtle">You can leave the team at any time.</small>}
           </Panel>
           <Panel className="ws-team-storage"><h2>Team settings</h2>{isOwner ? <form className="ws-stack" onSubmit={renameTeam}><label>Team name<input required maxLength={255} value={teamName} onChange={event => setTeamNameEdit({ teamId: team.id, value: event.target.value })} /></label><Button type="submit" disabled={pending === "rename" || teamName.trim() === team.name}>{pending === "rename" ? "Saving…" : "Save team name"}</Button></form> : <><strong>{team.name}</strong><p>Only the owner can rename this team.</p></>}
@@ -401,11 +422,18 @@ export function TeamsScreen() {
         </div>
         <Panel className="ws-shared-files ws-team-links"><div className="ws-panel-heading"><h2>Links shared with the team</h2><span className="ws-badge ws-cyan">{currentLinks.length} links</span></div>
           {currentLinksError && <p className="ws-error-text" role="alert">{currentLinksError}</p>}
-          {currentLinks.map(link => <article className="ws-team-link" key={link.id}><div className="ws-team-file-info"><span className="ws-file-type">{link.file.mime_type.split("/").pop()?.toUpperCase() || "FILE"}</span><div><strong>{link.file.original_name}</strong><small>{formatSize(Number(link.file.size_bytes))} · {link.uploader.display_name} · {link.download_count} downloads</small><a href={link.full_url} target="_blank" rel="noreferrer">{link.full_url}</a></div></div><div className="ws-team-link-actions"><span className={`ws-badge ${link.expires_at ? "ws-amber" : "ws-green"}`}>{link.expires_at ? `Expires ${new Intl.DateTimeFormat("en-US", { dateStyle: "short", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(link.expires_at))}` : "No expiration"}</span><Button variant="secondary" disabled={pending === `qr-${link.id}`} onClick={() => { void showQr(link); }}>QR code</Button>{(isManager || link.uploader.id === user.id) && <Button variant="danger" disabled={pending === `unlink-${link.id}`} onClick={() => { void removeLink(link); }}>Remove from team</Button>}</div></article>)}
+          {currentLinks.map(link => {
+            const shareUrl = buildTeamShareUrl(link.id, link.slug, link.full_url);
+            return <article className="ws-team-link" key={link.id}><div className="ws-team-file-info"><span className="ws-file-type">{link.file.mime_type.split("/").pop()?.toUpperCase() || "FILE"}</span><div><strong>{link.file.original_name}</strong><small>{formatSize(Number(link.file.size_bytes))} · {link.uploader.display_name} · {link.download_count} downloads</small><a href={shareUrl} target="_blank" rel="noreferrer">{shareUrl}</a></div></div><div className="ws-team-link-actions"><span className={`ws-badge ${link.expires_at ? "ws-amber" : "ws-green"}`}>{link.expires_at ? `Expires ${new Intl.DateTimeFormat("en-US", { dateStyle: "short", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(link.expires_at))}` : "No expiration"}</span><Button variant="secondary" disabled={pending === `qr-${link.id}`} onClick={() => { void showQr(link); }}>QR code</Button>{(isManager || link.uploader.id === user.id) && <Button variant="danger" disabled={pending === `unlink-${link.id}`} onClick={() => { void removeLink(link); }}>Remove from team</Button>}</div></article>;
+          })}
           {!currentLinksError && currentLinks.length === 0 && <div className="ws-empty"><h3>{linksLoading ? "Loading links…" : "No links shared yet"}</h3>{!linksLoading && <p>Select an existing link below to share it with the team.</p>}</div>}
           <form className="ws-share-team-link" onSubmit={shareLink}><label>Your link<select value={shareLinkId} onChange={event => setShareLinkId(event.target.value)}><option value="">Select a link to share</option>{availableFiles.map(file => <option key={file.id} value={file.id}>{file.name}</option>)}</select></label><label>Other link ID (admins only)<input type="number" min={1} value={shareLinkId} onChange={event => setShareLinkId(event.target.value)} placeholder="Link ID" /></label><label>Expiration (optional)<input type="datetime-local" value={shareExpiry} onChange={event => setShareExpiry(event.target.value)} /></label><Button type="submit" disabled={!shareLinkId || linksLoading || pending === "share"}>{pending === "share" ? "Sharing…" : "Share with team"}</Button></form>
         </Panel>
-        {activeQr && <Panel className="ws-team-qr"><div><h2>File download QR code</h2><p>Team members can scan this code to open the file link.</p><a href={activeQr.share_url} target="_blank" rel="noreferrer">{activeQr.share_url}</a><a href={activeQr.download_url} target="_blank" rel="noreferrer">Open direct download URL</a>{activeQr.expires_at && <small>Expires: {new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(new Date(activeQr.expires_at))}</small>}<div className="ws-team-link-actions"><Button variant="secondary" onClick={() => { void copyQrLink(activeQr.share_url); }}>Copy link</Button><Button onClick={() => { void downloadQrImage(); }} disabled={pending === "qr-image"}>{pending === "qr-image" ? "Downloading…" : "Download PNG"}</Button><Button variant="ghost" onClick={() => setQr(null)}>Close</Button></div></div><img src={activeQr.qr_code} alt={`QR code to download ${currentLinks.find(link => link.id === activeQr.link_id)?.file.original_name || "file"}`} width={220} height={220} /></Panel>}
+        {activeQr && (() => {
+          const qrShareUrl = buildTeamShareUrl(activeQr.link_id, activeQr.slug, activeQr.share_url);
+          const qrDownloadUrl = buildEncodedDownloadUrl(activeQr.slug, activeQr.download_url);
+          return <Panel className="ws-team-qr"><div><h2>File download QR code</h2><p>Team members can scan this code to open the file link.</p><a href={qrShareUrl} target="_blank" rel="noreferrer">{qrShareUrl}</a><a href={qrDownloadUrl} target="_blank" rel="noreferrer">Open direct download URL</a>{activeQr.expires_at && <small>Expires: {new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(new Date(activeQr.expires_at))}</small>}<div className="ws-team-link-actions"><Button variant="secondary" onClick={() => { void copyQrLink(qrShareUrl); }}>Copy link</Button><Button onClick={() => { void downloadQrImage(); }} disabled={pending === "qr-image"}>{pending === "qr-image" ? "Downloading…" : "Download PNG"}</Button><Button variant="ghost" onClick={() => setQr(null)}>Close</Button></div></div><img src={activeQr.qr_code} alt={`QR code to download ${currentLinks.find(link => link.id === activeQr.link_id)?.file.original_name || "file"}`} width={220} height={220} /></Panel>;
+        })()}
       </>}
       <Panel className="ws-team-qr-download"><h2>Download a file using a QR code</h2><p>Paste the scanned content from a team link&apos;s QR code. Enter a password if the link is protected.</p><form className="ws-share-team-link" onSubmit={downloadByQr}><label>QR code content or URL<input required value={qrContent} onChange={event => setQrContent(event.target.value)} placeholder="https://… or 21/files/link-name" /></label><label>Password (if required)<input type="password" autoComplete="current-password" value={qrPassword} onChange={event => setQrPassword(event.target.value)} /></label><Button type="submit" disabled={pending === "download-qr"}>{pending === "download-qr" ? "Downloading…" : "Download file"}</Button></form></Panel>
     </>}

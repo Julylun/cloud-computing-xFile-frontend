@@ -5,7 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "react";
 import { useApp, type DemoFile } from "@/components/app-provider";
 import { Button, Field, Panel, WorkspaceShell } from "@/components/ui";
-import { apiRequest, type LinkAnalytics, type UserProfile } from "@/lib/api";
+import {
+  apiRequest,
+  type BackendNotification,
+  type LinkAnalytics,
+  type NotificationListResponse,
+  type UserProfile,
+} from "@/lib/api";
+import { buildShareUrl, ensureEncodedUrl } from "@/lib/share-url";
 import "@/styles/workspace.css";
 
 function Asset({ screen, name, alt = "", className = "" }: { screen: string; name: string; alt?: string; className?: string }) {
@@ -83,7 +90,10 @@ export function DashboardScreen() {
     <Panel className="ws-files-panel">
       <div className="ws-toolbar"><h2>Files &amp; links</h2><label className="ws-search"><Asset screen="5-10" name="imgIconSearch" /><input aria-label="Search files" placeholder="Search by file name or link..." value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} /></label><Button variant="secondary" className="ws-filter-button" aria-expanded={showFilter} onClick={() => setShowFilter(!showFilter)}>Filter</Button></div>
       {showFilter && <div className="ws-filters"><label>Status<select value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}><option value="all">All statuses</option><option value="active">Active</option><option value="near-expiry">Expiring soon</option><option value="expired">Expired</option><option value="disabled">Paused</option></select></label><label>Access<select value={access} onChange={event => { setAccess(event.target.value); setPage(1); }}><option value="all">All access types</option>{Object.entries(accessLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label><label>Sort by<select value={sort} onChange={event => setSort(event.target.value)}><option value="original">Newest</option><option value="name">File name A–Z</option><option value="views">Most views</option></select></label><Button variant="ghost" onClick={() => { setSearch(""); setStatus("all"); setAccess("all"); setSort("original"); }}>Reset</Button></div>}
-      <div className="ws-table-scroll"><table className="ws-files-table"><thead><tr><th>FILE NAME / LINK</th><th>ACCESS</th><th>VIEWS / DOWNLOADS</th><th>EXPIRES</th><th>STATUS</th></tr></thead><tbody>{visible.map(file => <tr key={file.id} onClick={() => setSelectedId(file.id)} className={selectedId === file.id ? "ws-row-selected" : ""}><td><div className="ws-file-name"><Asset screen="5-10" name="imgIconFile1" /><div><Link href={`/analytics?file=${encodeURIComponent(file.id)}`}>{file.name}</Link><small>{file.url.replace(/^https?:\/\//, "")}</small></div></div></td><td>{accessLabels[file.access]}</td><td className="ws-views">{file.views} / {file.downloads}</td><td>{formatDate(file.expiresAt)}</td><td><Status file={file} now={now} /></td></tr>)}</tbody></table></div>
+      <div className="ws-table-scroll"><table className="ws-files-table"><thead><tr><th>FILE NAME / LINK</th><th>ACCESS</th><th>VIEWS / DOWNLOADS</th><th>EXPIRES</th><th>STATUS</th></tr></thead><tbody>{visible.map(file => {
+        const encodedShareUrl = buildShareUrl(file.id, file.sharePath || file.url);
+        return <tr key={file.id} onClick={() => setSelectedId(file.id)} className={selectedId === file.id ? "ws-row-selected" : ""}><td><div className="ws-file-name"><Asset screen="5-10" name="imgIconFile1" /><div><Link href={`/analytics?file=${encodeURIComponent(file.id)}`}>{file.name}</Link><small>{encodedShareUrl.replace(/^https?:\/\//, "")}</small></div></div></td><td>{accessLabels[file.access]}</td><td className="ws-views">{file.views} / {file.downloads}</td><td>{formatDate(file.expiresAt)}</td><td><Status file={file} now={now} /></td></tr>;
+      })}</tbody></table></div>
       {visible.length === 0 && <div className="ws-empty"><Asset screen="5-17" name="imgIconFile" /><h3>{search || status !== "all" || access !== "all" ? "No matching files found" : "No files yet"}</h3><p>{search || status !== "all" || access !== "all" ? "Try a different search or filter." : "Create your first share link to get started."}</p><Button href="/create">Create link</Button></div>}
       <div className="ws-pagination"><small>Showing {visible.length} of {filtered.length} links</small><div><button aria-label="Previous page" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>←</button>{Array.from({ length: pageCount }, (_, i) => <button key={i} className={currentPage === i + 1 ? "ws-page-active" : ""} onClick={() => setPage(i + 1)}>{i + 1}</button>)}<button aria-label="Next page" disabled={currentPage >= pageCount} onClick={() => setPage(currentPage + 1)}>→</button></div></div>
     </Panel>
@@ -164,7 +174,7 @@ export function AnalyticsScreen() {
         {current?.recent_activity.map((activity, index) => <p className="ws-activity-row" key={`${activity.occurred_at}-${activity.event_type}-${index}`}><span>{activity.event_type === "view" ? "Link view" : "File download"}</span><time dateTime={activity.occurred_at}>{formatDateTime(activity.occurred_at)}</time></p>)}
         {current?.recent_activity.length === 0 && <p>No activity during this period.</p>}
       </Panel>}
-      {selectedFile && <Panel className="ws-link-controls"><h2>Current link</h2><p>{current?.file.share_path || selectedFile.sharePath || selectedFile.url}</p><Button href={`/share?file=${encodeURIComponent(selectedFile.id)}`}><Asset screen="5-13" name="imgIconLink" />Open sharing page</Button></Panel>}
+      {selectedFile && <Panel className="ws-link-controls"><h2>Current link</h2><p>{buildShareUrl(selectedFile.id, current?.file.share_path || selectedFile.sharePath || selectedFile.url)}</p><Button href={`/share?file=${encodeURIComponent(selectedFile.id)}`}><Asset screen="5-13" name="imgIconLink" />Open sharing page</Button></Panel>}
     </div>
   </div></WorkspaceShell>;
 }
@@ -223,29 +233,217 @@ export function SettingsScreen() {
   return <WorkspaceShell active="settings"><div className="ws-screen"><Heading screen="5-15" title="Account settings" description="Update your personal information and security preferences." /><div className="ws-two-columns"><div className="ws-settings-main"><Panel className="ws-profile"><h2>Personal information</h2><div className="ws-identity"><span className="ws-badge ws-cyan ws-initials">{(user?.name || "Account").split(" ").map(part => part[0]).slice(0, 2).join("").toUpperCase()}</span><div><strong>{user?.name || "Account"}</strong><small>{user?.email || "Not signed in"}</small></div></div><form className="ws-stack" onSubmit={saveProfile}><Field label="Display name" value={name} required onChange={event => setEditedName(event.target.value)} />{profileError && <small className="ws-error-text" role="alert">{profileError}</small>}<Button type="submit" className="ws-save-profile" disabled={!name.trim()}>Save changes</Button></form></Panel><Panel className="ws-security"><h2>Security</h2><form className="ws-stack" onSubmit={updatePassword}><PasswordField label="Current password" value={currentPassword} onChange={setCurrentPassword} /><div className="ws-password-columns"><PasswordField label="New password" placeholder="Enter a new password" value={password} onChange={setPassword} /><PasswordField label="Confirm password" placeholder="Re-enter your password" value={confirm} onChange={setConfirm} /></div><small className={error ? "ws-error-text" : "ws-subtle"} role={error ? "alert" : undefined}>{error || "Use at least 8 characters, including a letter and a number."}</small><Button variant="secondary" type="submit" className="ws-change-password">Change password</Button></form></Panel><Panel className="ws-theme"><h2>Appearance</h2><p>Choose the theme that works best for your workspace.</p><div className="ws-theme-options"><Button variant={theme === "dark" ? "primary" : "secondary"} onClick={() => setTheme("dark")}>Dark</Button><Button variant={theme === "light" ? "primary" : "secondary"} onClick={() => setTheme("light")}>Light</Button></div></Panel></div><Panel className="ws-plan"><span className="ws-badge ws-cyan">PERSONAL ACCOUNT</span><h2>Your workspace</h2><strong className="ws-storage-value">Up to 100 MB / file</strong><p>{user ? user.email : "Not signed in"}</p><hr /><ul>{["Manage access permissions", "Track views and downloads"].map(text => <li key={text}><Asset screen="5-15" name="imgIconCheck" />{text}</li>)}</ul><hr /><Button variant="danger" onClick={() => setLogout(true)}>Sign out</Button><small>Sign out of this session.</small></Panel></div>{logout && <Modal title="Sign out of xFile?" onClose={() => setLogout(false)}><p>You can sign in again to continue managing your files.</p><div className="ws-modal-actions"><Button variant="secondary" onClick={() => setLogout(false)}>Cancel</Button><Button variant="danger" onClick={() => { signOut(); router.push("/login"); }}>Sign out</Button></div></Modal>}</div></WorkspaceShell>;
 }
 
-const notificationList = [{ id: "expiry-proposal", title: "Project proposal.pdf is expiring soon", description: "This link will expire in 18 hours. Extend it to keep it available to recipients.", time: "10 minutes ago", action: "Extend link", icon: "imgIconClock", kind: "extend" }, { id: "expiry-report", title: "September report.xlsx is expiring soon", description: "This link will expire in 23 hours. Review it before sharing it with new recipients.", time: "35 minutes ago", action: "View link", icon: "imgIconClock", kind: "view" }, { id: "reported", title: "A link has been reported", description: "A recipient reported Sprint assets.zip. Review the shared content.", time: "1 hour ago", action: "Review report", icon: "imgIconBell2", kind: "report" }, { id: "joined", title: "Linh Tran joined Design Team", description: "The team now has 4 members. You can manage member roles in Team Management.", time: "Yesterday", action: "Manage team", icon: "imgIconTeam1", kind: "team" }];
+function formatNotificationTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const diffMs = Date.now() - date.getTime();
+  const diffMinutes = Math.floor(diffMs / 60_000);
+  if (diffMinutes < 1) return "Just now";
+  if (diffMinutes < 60) return `${diffMinutes} minute${diffMinutes === 1 ? "" : "s"} ago`;
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours < 24) return `${diffHours} hour${diffHours === 1 ? "" : "s"} ago`;
+  return new Intl.DateTimeFormat("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(date);
+}
+
+function notificationIconName(type: BackendNotification["type"]) {
+  switch (type) {
+    case "team_invite":
+    case "team_joined":
+      return "imgIconTeam1";
+    case "file_shared":
+    case "team_file_shared":
+      return "imgIconFile";
+    case "link_expiring":
+      return "imgIconClock";
+    case "welcome":
+    default:
+      return "imgIconBell1";
+  }
+}
 
 export function NotificationsScreen() {
-  const { files, updateFile, toast } = useApp();
+  const { user, accessToken, toast, setUnreadNotificationCount } = useApp();
   const router = useRouter();
-  const [read, setRead] = useState<string[]>(["joined"]);
-  const [loaded, setLoaded] = useState(false);
-  const [tab, setTab] = useState("all");
-  const [modal, setModal] = useState<"extend" | "report" | "view" | null>(null);
-  const [expires, setExpires] = useState("2026-11-07");
-  // Hydrate browser persistence after the server's deterministic first render.
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { try { const stored = JSON.parse(localStorage.getItem("xfile-notifications-read") || "null") as string[] | null; if (Array.isArray(stored)) setRead(stored); } catch { /* Keep initial unread state. */ } setLoaded(true); }, []);
-  useEffect(() => { if (loaded) localStorage.setItem("xfile-notifications-read", JSON.stringify(read)); }, [read, loaded]);
-  const unread = notificationList.filter(item => !read.includes(item.id)).length;
-  const visible = notificationList.filter(item => tab === "all" || !read.includes(item.id));
-  const proposal = files.find(file => file.name === "Project proposal.pdf");
-  const sprint = files.find(file => file.name === "Sprint assets.zip");
-  function action(item: typeof notificationList[number]) { setRead(current => [...new Set([...current, item.id])]); if (item.kind === "team") router.push("/teams"); else setModal(item.kind as "extend" | "report" | "view"); }
-  return <WorkspaceShell active="notifications"><div className="ws-screen"><Heading screen="5-16" title="Notifications" description="Updates that may need your attention." /><div className="ws-notification-tabs"><Button variant={tab === "all" ? "primary" : "secondary"} onClick={() => setTab("all")}>All</Button><Button variant={tab === "unread" ? "primary" : "secondary"} onClick={() => setTab("unread")}>Unread · {unread}</Button><Button variant="ghost" className="ws-mark-read" onClick={() => { setRead(notificationList.map(item => item.id)); toast("All notifications marked as read."); }}>Mark all as read</Button></div><Panel className="ws-notifications">{visible.map(item => <article className={`ws-notification ${read.includes(item.id) ? "ws-read" : ""}`} key={item.id}><span className="ws-notification-icon"><Asset screen="5-16" name={item.icon} /></span><div><h2>{item.title}</h2><p>{item.description}</p><small>{item.time}</small></div><Button variant="secondary" onClick={() => action(item)}>{item.action}</Button></article>)}{visible.length === 0 && <div className="ws-empty"><h2>You&apos;re all caught up</h2><p>New updates will appear here.</p><Button variant="secondary" onClick={() => setTab("all")}>View all notifications</Button></div>}</Panel>
-    {modal === "extend" && <Modal title="Extend share link" onClose={() => setModal(null)}><p>Project proposal.pdf</p><form className="ws-stack" onSubmit={event => { event.preventDefault(); if (proposal) updateFile(proposal.id, { expiresAt: expires, status: "active" }); toast("Share link extended."); setModal(null); }}><Field label="New access expiration" type="date" min={new Date().toISOString().slice(0, 10)} value={expires} required onChange={event => setExpires(event.target.value)} /><div className="ws-modal-actions"><Button variant="secondary" type="button" onClick={() => setModal(null)}>Cancel</Button><Button type="submit">Extend link</Button></div></form></Modal>}
-    {modal === "report" && <Modal title="Link report" onClose={() => setModal(null)}><p>Sprint assets.zip · Reason: Inappropriate content</p><div className="ws-modal-actions"><Button variant="secondary" href={`/analytics?file=${encodeURIComponent(sprint?.id ?? "")}`}>View file</Button><Button variant="danger" onClick={() => { if (sprint) updateFile(sprint.id, { status: "disabled" }); toast("Share link disabled."); setModal(null); }}>Disable link</Button></div></Modal>}
-    {modal === "view" && <Modal title="September report.xlsx" onClose={() => setModal(null)}><p>This link expires in 23 hours.</p><div className="ws-modal-actions"><Button variant="secondary" onClick={() => setModal(null)}>Close</Button><Button href="/create">Create a new link</Button></div></Modal>}
+  const [notifications, setNotifications] = useState<BackendNotification[]>([]);
+  const [loadedUserId, setLoadedUserId] = useState<number | null>(null);
+  const [tab, setTab] = useState<"all" | "unread">("all");
+  const [error, setError] = useState("");
+  const [pendingId, setPendingId] = useState<string>("");
+
+  useEffect(() => {
+    if (!user || !accessToken) return;
+    let active = true;
+    apiRequest<NotificationListResponse>("/notifications")
+      .then(result => {
+        if (!active) return;
+        setNotifications(result.notifications);
+        setUnreadNotificationCount(result.unread_count);
+        setLoadedUserId(user.id);
+        setError("");
+      })
+      .catch(requestError => {
+        if (!active) return;
+        setError(requestError instanceof Error ? requestError.message : "Unable to load notifications.");
+        setLoadedUserId(user.id);
+      });
+    return () => { active = false; };
+  }, [accessToken, setUnreadNotificationCount, user]);
+
+  const currentItems = loadedUserId === user?.id ? notifications : [];
+  const loading = !!user && !!accessToken && loadedUserId !== user.id;
+  const unread = currentItems.filter(item => !item.is_read).length;
+  const visible = currentItems.filter(item => tab === "all" || !item.is_read);
+
+  async function markOneRead(item: BackendNotification) {
+    if (item.is_read) return;
+    try {
+      const result = await apiRequest<{ notification: BackendNotification; unread_count: number }>(
+        `/notifications/${item.id}/read`,
+        { method: "PATCH" },
+      );
+      setNotifications(current => current.map(entry => entry.id === item.id ? result.notification : entry));
+      setUnreadNotificationCount(result.unread_count);
+    } catch {
+      // Keep UI responsive even if mark-read fails transiently.
+    }
+  }
+
+  async function markAllRead() {
+    if (unread === 0) return;
+    setPendingId("read-all");
+    setError("");
+    try {
+      await apiRequest<{ updated_count: number; unread_count: number }>("/notifications/read-all", {
+        method: "PATCH",
+      });
+      setNotifications(current => current.map(item => ({ ...item, is_read: true, read_at: item.read_at ?? new Date().toISOString() })));
+      setUnreadNotificationCount(0);
+      toast("All notifications marked as read.");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Unable to mark notifications as read.");
+    } finally {
+      setPendingId("");
+    }
+  }
+
+  async function respondTeamInvite(item: BackendNotification, decision: "accept" | "decline") {
+    setPendingId(`${decision}-${item.id}`);
+    setError("");
+    try {
+      const result = await apiRequest<{
+        message: string;
+        notification: BackendNotification;
+        unread_count: number;
+      }>(`/notifications/${item.id}/${decision}`, { method: "POST" });
+      setNotifications(current => current.map(entry => entry.id === item.id ? result.notification : entry));
+      setUnreadNotificationCount(result.unread_count);
+      toast(
+        decision === "accept"
+          ? `You joined ${item.invitation?.team_name || "the team"}!`
+          : "Team invitation declined.",
+      );
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Unable to process the team invitation.");
+    } finally {
+      setPendingId("");
+    }
+  }
+
+  async function openNotificationAction(item: BackendNotification) {
+    await markOneRead(item);
+    if (!item.action_url) return;
+    if (/^https?:\/\//i.test(item.action_url)) {
+      window.open(ensureEncodedUrl(item.action_url), "_blank", "noopener,noreferrer");
+      return;
+    }
+    router.push(item.action_url);
+  }
+
+  return <WorkspaceShell active="notifications"><div className="ws-screen">
+    <Heading screen="5-16" title="Notifications" description="Invitations, shared files, and expiring link alerts." />
+    {!user || !accessToken ? (
+      <Panel className="ws-empty"><h2>Sign in to view notifications</h2><p>Notifications are available when signed in to your account.</p><Button href="/login">Sign in</Button></Panel>
+    ) : <>
+      <div className="ws-notification-tabs">
+        <Button variant={tab === "all" ? "primary" : "secondary"} onClick={() => setTab("all")}>All</Button>
+        <Button variant={tab === "unread" ? "primary" : "secondary"} onClick={() => setTab("unread")}>Unread · {unread}</Button>
+        <Button variant="ghost" className="ws-mark-read" disabled={unread === 0 || pendingId === "read-all"} onClick={() => { void markAllRead(); }}>Mark all as read</Button>
+      </div>
+      {error && <Panel className="ws-analytics-error" role="alert"><p>{error}</p></Panel>}
+      <Panel className="ws-notifications">
+        {loading && <div className="ws-empty"><p>Loading notifications…</p></div>}
+        {!loading && visible.map(item => {
+          const inviteStatus = item.invitation?.status;
+          const isPendingInvite = item.type === "team_invite" && inviteStatus === "pending";
+          return (
+            <article className={`ws-notification ${item.is_read ? "ws-read" : "ws-unread"}`} key={item.id}>
+              <span className="ws-notification-icon"><Asset screen="5-16" name={notificationIconName(item.type)} /></span>
+              <div>
+                <h2>{item.title}</h2>
+                <p>{item.message}</p>
+                <small>{formatNotificationTime(item.created_at)}{!item.is_read ? " · Unread" : ""}</small>
+              </div>
+              <div className="ws-notification-actions">
+                {isPendingInvite ? (
+                  <>
+                    <Button
+                      disabled={pendingId === `accept-${item.id}` || pendingId === `decline-${item.id}`}
+                      onClick={() => { void respondTeamInvite(item, "accept"); }}
+                    >
+                      {pendingId === `accept-${item.id}` ? "Accepting…" : "Accept"}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      disabled={pendingId === `accept-${item.id}` || pendingId === `decline-${item.id}`}
+                      onClick={() => { void respondTeamInvite(item, "decline"); }}
+                    >
+                      {pendingId === `decline-${item.id}` ? "Declining…" : "Decline"}
+                    </Button>
+                  </>
+                ) : item.type === "team_invite" ? (
+                  <>
+                    <span className={`ws-badge ${inviteStatus === "accepted" ? "ws-green" : "ws-neutral"}`}>
+                      {inviteStatus === "accepted" ? "Accepted" : "Declined"}
+                    </span>
+                    {inviteStatus === "accepted" && <Button variant="secondary" href="/teams">Open teams</Button>}
+                  </>
+                ) : (
+                  <>
+                    {item.action_url && (
+                      <Button variant="secondary" onClick={() => { void openNotificationAction(item); }}>
+                        {item.type === "welcome"
+                          ? "Create link"
+                          : item.type === "team_joined"
+                            ? "Open teams"
+                            : item.type === "link_expiring"
+                              ? "View link"
+                              : "Open link"}
+                      </Button>
+                    )}
+                    {!item.is_read && (
+                      <Button variant="ghost" onClick={() => { void markOneRead(item); }}>
+                        Mark read
+                      </Button>
+                    )}
+                  </>
+                )}
+              </div>
+            </article>
+          );
+        })}
+        {!loading && visible.length === 0 && (
+          <div className="ws-empty">
+            <h2>You&apos;re all caught up</h2>
+            <p>{tab === "unread" ? "You have no unread notifications." : "New updates will appear here."}</p>
+            {tab === "unread" && <Button variant="secondary" onClick={() => setTab("all")}>View all notifications</Button>}
+          </div>
+        )}
+      </Panel>
+    </>}
   </div></WorkspaceShell>;
 }
 

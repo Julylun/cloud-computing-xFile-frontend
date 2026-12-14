@@ -13,6 +13,7 @@
 .sharing-dropzone.is-dragging{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 12%,var(--input))}
 .sharing-dropzone h2,.sharing-link-intro h2{font-family:var(--font-manrope),sans-serif;font-size:22px;line-height:1.45;font-weight:700;margin:0;color:var(--text)}
 .sharing-dropzone p{font-size:14px;line-height:1.45;color:var(--muted);margin:0}
+.sharing-dropzone-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
 .sharing-dropzone button{min-width:156px}
 .sharing-hidden-input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;overflow:hidden}
 .sharing-file-card{display:flex;align-items:center;gap:16px;padding:16px;min-height:78px;box-sizing:border-box;width:100%;border:1px solid var(--border);border-radius:12px;background:var(--glass);box-shadow:inset 0 1px 1px #ffffff14;min-width:0}
@@ -41,8 +42,10 @@
 .sharing-create-heading>button{min-width:192px;flex-shrink:0}
 .sharing-create-grid{display:grid;grid-template-columns:minmax(0,720fr) minmax(0,384fr);gap:24px;align-items:start}
 .sharing-security-panel{padding:24px;display:flex;flex-direction:column;gap:16px;min-width:0}
-.sharing-upload-options{display:flex;gap:16px;align-items:flex-start;min-height:28px;font-size:13px;line-height:1.45;color:var(--subtle)}
+.sharing-upload-options{display:flex;flex-wrap:wrap;gap:16px;align-items:center;min-height:28px;font-size:13px;line-height:1.45;color:var(--subtle)}
 .sharing-upload-options button{background:none;border:0;color:var(--primary);font:inherit;cursor:pointer;padding:0;font-weight:500}
+.sharing-create-dropzone{border:1px dashed transparent;border-radius:14px;transition:border-color .2s,background .2s}
+.sharing-create-dropzone.is-dragging{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 10%,transparent);padding:8px}
 .sharing-security-panel h2{font-family:var(--font-manrope),sans-serif;font-size:19px;line-height:1.45;color:var(--text);font-weight:700;margin:0}
 .sharing-access-modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .sharing-access-modes button{min-width:0;padding-left:8px;padding-right:8px;gap:10px}
